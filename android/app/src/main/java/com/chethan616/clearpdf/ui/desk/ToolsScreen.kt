@@ -50,8 +50,8 @@ import com.chethan616.clearpdf.R
 import com.chethan616.clearpdf.ui.AppViewModel
 import com.chethan616.clearpdf.ui.glass.pressable
 import com.chethan616.clearpdf.ui.home.HomeTab
-import com.chethan616.clearpdf.ui.home.cardPaint
-import com.chethan616.clearpdf.ui.home.riseIn
+import com.chethan616.clearpdf.ui.desk.cardPaint
+import com.chethan616.clearpdf.ui.desk.riseIn
 import com.chethan616.clearpdf.ui.theme.ClearType
 import com.chethan616.clearpdf.ui.theme.Tone
 import com.chethan616.clearpdf.ui.theme.clear

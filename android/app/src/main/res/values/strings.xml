@@ -70,6 +70,13 @@
     <string name="home_tab_documents">Documents</string>
     <string name="home_tab_tools">Tools</string>
 
+    <!-- Documents home: the empty state and the bottom Open pill -->
+    <string name="home_no_documents">No documents yet</string>
+    <string name="home_no_documents_body">Open a PDF, Word, PowerPoint or text file to read it here.</string>
+    <string name="home_open_document">Open a document</string>
+    <string name="home_folders">Folders</string>
+    <string name="home_all_folders">All folders</string>
+
     <!-- Home: header, welcome and the file lists -->
     <string name="home_settings">Settings</string>
     <!-- Tabs over Home's file list -->

@@ -158,7 +158,7 @@ fun FilesScreen(vm: AppViewModel, onBrowse: () -> Unit) {
                 }
             }
         }
-        item(key = "search") { SearchCapsule(query, { query = it }, clean, onSearch = { vm.addRecentSearch(query) }) }
+        item(key = "search") { FilesSearchField(query, { query = it }, clean, onSearch = { vm.addRecentSearch(query) }) }
         if (query.isBlank()) {
             item(key = "tabs") {
                 GlassTabs(
@@ -270,37 +270,6 @@ private fun LazyListScope.panels(vm: AppViewModel, key: String, title: String?, 
                     FileListItem(vm, r, recent)
                 }
                 Spacer(Modifier.height(4.dp))
-            }
-        }
-    }
-}
-
-/** The Files search capsule, including its clear button and IME search action. */
-@Composable
-private fun SearchCapsule(query: String, onQuery: (String) -> Unit, clean: Boolean, onSearch: () -> Unit) {
-    val c = clear
-    val hint = stringResource(R.string.home_search_your_files)
-    Row(
-        Modifier.padding(horizontal = 16.dp, vertical = 10.dp).fillMaxWidth().height(52.dp)
-            // the same liquid glass as the list below it, frosted and dimmed so the words read (#158)
-            .then(if (clean) Modifier.background(c.solidPanel, Capsule) else Modifier.glass(Capsule, blur = 10.dp, dim = glassDim()))
-            .padding(start = 18.dp, end = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(LucideIcons.Search, null, tint = c.ink.copy(alpha = 0.85f), modifier = Modifier.size(20.dp))
-        Spacer(Modifier.width(12.dp))
-        BasicTextField(
-            value = query, onValueChange = onQuery, singleLine = true,
-            textStyle = ClearType.Body.copy(color = c.ink, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium), cursorBrush = SolidColor(Candy.Tomato),
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-            keyboardActions = KeyboardActions(onSearch = { onSearch() }),
-            modifier = Modifier.weight(1f),
-            // the hint near the ink and semibold, not a grey that the wallpaper swallows
-            decorationBox = { inner -> Box { if (query.isEmpty()) Text(hint, style = ClearType.BodyStrong, color = if (clean) c.inkSoft else c.ink.copy(alpha = 0.80f)); inner() } },
-        )
-        if (query.isNotEmpty()) {
-            Box(Modifier.size(40.dp).pressable({ onQuery("") }), contentAlignment = Alignment.Center) {
-                Icon(LucideIcons.CircleX, stringResource(R.string.common_clear), tint = c.inkSoft, modifier = Modifier.size(20.dp))
             }
         }
     }

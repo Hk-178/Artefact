@@ -20,6 +20,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -38,6 +41,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.graphicsLayer
@@ -45,6 +49,8 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -62,6 +68,9 @@ import com.chethan616.clearpdf.ui.glass.GlassPill
 import com.chethan616.clearpdf.ui.glass.GlassRow
 import com.chethan616.clearpdf.ui.glass.GlassSheet
 import com.chethan616.clearpdf.ui.glass.GlassTextField
+import com.chethan616.clearpdf.ui.glass.Capsule
+import com.chethan616.clearpdf.ui.glass.glass
+import com.chethan616.clearpdf.ui.glass.glassDim
 import com.chethan616.clearpdf.ui.glass.pressable
 import com.chethan616.clearpdf.ui.home.FileRow
 import com.chethan616.clearpdf.ui.home.FileTool
@@ -165,6 +174,38 @@ internal fun kindBadge(name: String?): Pair<String, Color> {
 
 /** Room left under a pushed screen's last row. */
 val DockClearance = 40.dp
+
+/**
+ * The search capsule the Files screen and the Documents home share: liquid glass (or the clean
+ * theme's solid panel), a hint, a clear button, and the keyboard's Search action.
+ */
+@Composable
+fun FilesSearchField(query: String, onQuery: (String) -> Unit, clean: Boolean, onSearch: () -> Unit, modifier: Modifier = Modifier) {
+    val c = clear
+    val hint = stringResource(R.string.home_search_your_files)
+    Row(
+        modifier.padding(horizontal = 16.dp, vertical = 10.dp).fillMaxWidth().height(52.dp)
+            .then(if (clean) Modifier.background(c.solidPanel, Capsule) else Modifier.glass(Capsule, blur = 10.dp, dim = glassDim()))
+            .padding(start = 18.dp, end = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(LucideIcons.Search, null, tint = c.ink.copy(alpha = 0.85f), modifier = Modifier.size(20.dp))
+        Spacer(Modifier.width(12.dp))
+        BasicTextField(
+            value = query, onValueChange = onQuery, singleLine = true,
+            textStyle = ClearType.Body.copy(color = c.ink, fontWeight = FontWeight.Medium), cursorBrush = SolidColor(Candy.Tomato),
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+            keyboardActions = KeyboardActions(onSearch = { onSearch() }),
+            modifier = Modifier.weight(1f),
+            decorationBox = { inner -> Box { if (query.isEmpty()) Text(hint, style = ClearType.BodyStrong, color = if (clean) c.inkSoft else c.ink.copy(alpha = 0.80f)); inner() } },
+        )
+        if (query.isNotEmpty()) {
+            Box(Modifier.size(40.dp).pressable({ onQuery("") }), contentAlignment = Alignment.Center) {
+                Icon(LucideIcons.CircleX, stringResource(R.string.common_clear), tint = c.inkSoft, modifier = Modifier.size(20.dp))
+            }
+        }
+    }
+}
 
 /**
  * The big title a pushed screen opens with: a round glass Back above it (when [onBack]), a small

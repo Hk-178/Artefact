@@ -67,9 +67,9 @@ import com.chethan616.clearpdf.ui.glass.Feel
 import com.chethan616.clearpdf.ui.glass.GlassChip
 import com.chethan616.clearpdf.ui.glass.GlassHost
 import com.chethan616.clearpdf.ui.glass.GlassPill
-import com.chethan616.clearpdf.ui.home.CardShape
-import com.chethan616.clearpdf.ui.home.CollectionCard
-import com.chethan616.clearpdf.ui.home.cardPaint
+import com.chethan616.clearpdf.ui.desk.CardShape
+import com.chethan616.clearpdf.ui.desk.CollectionCard
+import com.chethan616.clearpdf.ui.desk.cardPaint
 import com.chethan616.clearpdf.ui.theme.Candy
 import com.chethan616.clearpdf.ui.theme.ClearType
 import com.chethan616.clearpdf.ui.theme.Tone

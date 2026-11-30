@@ -77,6 +77,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import com.chethan616.clearpdf.R
 import com.chethan616.clearpdf.ui.desk.FilesScreen
+import com.chethan616.clearpdf.ui.desk.HomeScreen
 import com.chethan616.clearpdf.ui.desk.SettingsScreen
 import com.chethan616.clearpdf.ui.desk.ToolCatalog
 import com.chethan616.clearpdf.ui.desk.ToolsScreen
@@ -185,7 +186,7 @@ private fun Shell(vm: AppViewModel, onBrowse: () -> Unit, onPickSignatureImage: 
                         r == "settings" -> SettingsScreen(vm)
                         r == HomeTab.Files.name -> FilesScreen(vm, onBrowse)
                         r == HomeTab.Tools.name -> ToolsScreen(vm)
-                        else -> FilesScreen(vm, onBrowse)
+                        else -> HomeScreen(vm, onBrowse)
                     }
                 }
             }
