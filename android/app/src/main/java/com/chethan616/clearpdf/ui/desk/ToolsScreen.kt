@@ -21,7 +21,7 @@ import androidx.compose.foundation.layout.windowInsetsBottomHeight
 import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
-import com.chethan616.clearpdf.ui.home.chipRowFade
+import com.chethan616.clearpdf.ui.desk.chipRowFade
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -112,7 +112,7 @@ fun ToolsScreen(vm: AppViewModel) {
         }
         item(key = "chips") {
             LazyRow(Modifier.chipRowFade(),contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(Categories, key = { it.first }) { (k, label) -> com.chethan616.clearpdf.ui.home.DeskChip(stringResource(label), k == cat) { cat = k } }
+                items(Categories, key = { it.first }) { (k, label) -> com.chethan616.clearpdf.ui.desk.DeskChip(stringResource(label), k == cat) { cat = k } }
             }
         }
         if (clean) {

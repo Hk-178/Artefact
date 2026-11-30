@@ -98,9 +98,7 @@ import com.chethan616.clearpdf.ui.glass.GlassTextField
 import com.chethan616.clearpdf.ui.glass.GlassToast
 import com.chethan616.clearpdf.ui.glass.ProvideGlassHaptics
 import com.chethan616.clearpdf.ui.glass.pressable
-import com.chethan616.clearpdf.ui.home.HomeScreen
 import com.chethan616.clearpdf.ui.home.HomeTab
-import com.chethan616.clearpdf.ui.home.LocalHomeVm
 import com.chethan616.clearpdf.ui.onboarding.Onboarding
 import com.chethan616.clearpdf.ui.theme.Candy
 import com.chethan616.clearpdf.ui.theme.ClearTheme
@@ -124,7 +122,7 @@ fun ClearApp(vm: AppViewModel, onBrowse: () -> Unit, onPickSignatureImage: () ->
             ProvideGlassHaptics {
                 // Adaptive luminance: one sampler of the window for every screen's glass
                 com.chethan616.clearpdf.ui.glass.ProvideScreenInk(enabled = com.chethan616.clearpdf.ui.glass.GlassSettings.adaptive) {
-                    CompositionLocalProvider(LocalGlassOverlayHost provides overlays, LocalHomeVm provides vm) { Shell(vm, onBrowse, onPickSignatureImage) }
+                    CompositionLocalProvider(LocalGlassOverlayHost provides overlays) { Shell(vm, onBrowse, onPickSignatureImage) }
                 }
             }
         }
@@ -174,10 +172,6 @@ private fun Shell(vm: AppViewModel, onBrowse: () -> Unit, onPickSignatureImage: 
     }
 
     val reveal = remember { RevealState() }
-    // the desk's cards wait for a document to finish rising (or leaving) before they re-sort
-    LaunchedEffect(reveal) {
-        snapshotFlow { reveal.progress.value.let { it <= 0f || it >= 1f } }.collect { vm.deskStill = it }
-    }
     // under an open document nothing of the desk shows: skip drawing it (and its glass) entirely
     // (nor while a document from Quick Preview opens: the desk is never seen on that way in)
     val underDoc = Modifier.drawWithContent { if (!reveal.covering && !vm.expandingPreview) drawContent() }
@@ -191,7 +185,7 @@ private fun Shell(vm: AppViewModel, onBrowse: () -> Unit, onPickSignatureImage: 
                         r == "settings" -> SettingsScreen(vm)
                         r == HomeTab.Files.name -> FilesScreen(vm, onBrowse)
                         r == HomeTab.Tools.name -> ToolsScreen(vm)
-                        else -> HomeScreen(vm)
+                        else -> FilesScreen(vm, onBrowse)
                     }
                 }
             }

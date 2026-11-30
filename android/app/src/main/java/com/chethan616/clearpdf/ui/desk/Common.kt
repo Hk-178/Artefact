@@ -1,6 +1,7 @@
 package com.chethan616.clearpdf.ui.desk
 
 import androidx.annotation.StringRes
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -9,6 +10,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -38,7 +40,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
@@ -51,6 +55,7 @@ import com.chethan616.clearpdf.ui.AppViewModel
 import com.chethan616.clearpdf.ui.FilePickKind
 import com.chethan616.clearpdf.ui.LucideIcons
 import com.chethan616.clearpdf.ui.glass.GlassCircle
+import com.chethan616.clearpdf.ui.glass.GlassChip
 import com.chethan616.clearpdf.ui.glass.GlassDialog
 import com.chethan616.clearpdf.ui.glass.GlassIcon
 import com.chethan616.clearpdf.ui.glass.GlassPill
@@ -278,6 +283,49 @@ fun EmptyHero(title: String, body: String, action: String? = null, accent: Color
             Spacer(Modifier.height(18.dp))
             GlassPill(onClick = onAction, tint = accent) { Text(action, style = ClearType.BodyStrong, color = Color.White) }
         }
+    }
+}
+
+/** A long, eased fade at both edges of a chip row: chips dissolve into the sky there. */
+fun Modifier.chipRowFade(): Modifier = this
+    // the faded layer reaches 14 dp past the row above and below, so a chip that swells or blooms
+    // under the finger is never cut by it; the row still takes only its own height
+    .layout { m, c ->
+        val r = 14.dp.roundToPx()
+        val p = m.measure(c.copy(minHeight = c.minHeight + 2 * r, maxHeight = if (c.hasBoundedHeight) c.maxHeight + 2 * r else c.maxHeight))
+        layout(p.width, (p.height - 2 * r).coerceAtLeast(0)) { p.place(0, -r) }
+    }
+    .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
+    .drawWithContent {
+        drawContent()
+        val f = 44.dp.toPx() / size.width
+        drawRect(
+            androidx.compose.ui.graphics.Brush.horizontalGradient(
+                0f to Color.Transparent, f * 0.35f to Color.Black.copy(alpha = 0.35f), f to Color.Black,
+                1f - f to Color.Black, 1f - f * 0.35f to Color.Black.copy(alpha = 0.35f), 1f to Color.Transparent,
+            ),
+            blendMode = androidx.compose.ui.graphics.BlendMode.DstIn,
+        )
+    }
+    .padding(vertical = 14.dp)
+
+/**
+ * A filter chip: real liquid glass (the Back and menu buttons' glass, by Settings ▸ liquid glass and
+ * motion); the chosen one is washed in [Candy.Chip], the colour animating while drawing.
+ */
+@Composable
+fun DeskChip(label: String, chosen: Boolean, onClick: () -> Unit) {
+    val c = clear
+    val lit by animateFloatAsState(if (chosen) 1f else 0f, com.chethan616.clearpdf.ui.glass.Fluid.quick(), label = "chip")
+    com.chethan616.clearpdf.ui.glass.GlassChip(
+        onClick = onClick,
+        height = 46.dp,
+        fill = { if (c.clean) Candy.Sky.copy(alpha = 0.16f * lit) else Candy.Chip.copy(alpha = 0.94f * lit) },
+        contentPadding = PaddingValues(horizontal = 22.dp),
+        tap = com.chethan616.clearpdf.ui.glass.Feel.Tick,
+        ink = if (chosen && !c.clean) Color(0xFF1C2433) else c.ink,
+    ) {
+        Text(label, style = ClearType.Body.copy(fontSize = 16.sp), color = if (chosen && !c.clean) Color(0xFF1C2433) else c.ink)
     }
 }
 

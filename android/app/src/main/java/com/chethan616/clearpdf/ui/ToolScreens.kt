@@ -61,7 +61,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.alpha
-import com.chethan616.clearpdf.ui.home.chipRowFade
+import com.chethan616.clearpdf.ui.desk.chipRowFade
 import com.chethan616.clearpdf.ui.glass.glassBar
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -889,7 +889,7 @@ fun ScanScreen(vm: AppViewModel) {
             Modifier.fillMaxWidth().chipRowFade().horizontalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 4.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            ScanFilter.entries.forEach { f -> com.chethan616.clearpdf.ui.home.DeskChip(stringResource(f.label), f == filter) { filter = f } }
+            ScanFilter.entries.forEach { f -> com.chethan616.clearpdf.ui.desk.DeskChip(stringResource(f.label), f == filter) { filter = f } }
         }
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally)) {
             GlassTextButton(onClick = { vm.retakeScan(current) }, enabled = pages.isNotEmpty(), modifier = Modifier.weight(1f)) {

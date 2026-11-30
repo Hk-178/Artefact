@@ -61,7 +61,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.chethan616.clearpdf.R
-import com.chethan616.clearpdf.ui.home.chipRowFade
+import com.chethan616.clearpdf.ui.desk.chipRowFade
 import com.chethan616.clearpdf.ui.glass.EaseCurve
 import com.chethan616.clearpdf.ui.glass.GlassCard
 import com.chethan616.clearpdf.ui.glass.GlassChip
@@ -176,7 +176,7 @@ fun GlassMotionPage(onBack: () -> Unit) {
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 itemsIndexed(EaseCurve.Presets) { i, curve ->
-                    com.chethan616.clearpdf.ui.home.DeskChip(names[i], MotionSettings.curve == curve) { MotionSettings.updateCurve(context, curve) }
+                    com.chethan616.clearpdf.ui.desk.DeskChip(names[i], MotionSettings.curve == curve) { MotionSettings.updateCurve(context, curve) }
                 }
             }
         }

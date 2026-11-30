@@ -149,8 +149,8 @@ fun FilesScreen(vm: AppViewModel, onBrowse: () -> Unit) {
             if (vm.selectedFiles.isNotEmpty()) {
                 SelectionHeader(vm, recent = tab == 0) { confirmDelete = true }
             } else {
-                ScreenHeader(pluralStringResource(R.plurals.files_count, rows.size, rows.size), stringResource(R.string.home_tab_files),
-                    onBack = { vm.homeTab = HomeTab.Home }, onWallpaper = !clean) {
+                ScreenHeader(pluralStringResource(R.plurals.files_count, rows.size, rows.size), stringResource(if (vm.homeTab == HomeTab.Home) R.string.home_tab_documents else R.string.home_tab_files),
+                    onBack = { vm.homeTab = HomeTab.Home }.takeIf { vm.homeTab != HomeTab.Home }, onWallpaper = !clean) {
                     com.chethan616.clearpdf.ui.glass.HeaderGlassButton(
                         onClick = { menuOpen = true }, label = stringResource(R.string.common_more_options),
                         modifier = Modifier.onGloballyPositioned { menuAnchor = it.boundsInWindow() },
