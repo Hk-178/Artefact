@@ -98,12 +98,9 @@ import com.chethan616.clearpdf.ui.glass.GlassTextField
 import com.chethan616.clearpdf.ui.glass.GlassToast
 import com.chethan616.clearpdf.ui.glass.ProvideGlassHaptics
 import com.chethan616.clearpdf.ui.glass.pressable
-import com.chethan616.clearpdf.ui.home.CreateDock
-import com.chethan616.clearpdf.ui.home.DeskState
 import com.chethan616.clearpdf.ui.home.HomeScreen
 import com.chethan616.clearpdf.ui.home.HomeTab
 import com.chethan616.clearpdf.ui.home.LocalHomeVm
-import com.chethan616.clearpdf.ui.notes.NoteEditor
 import com.chethan616.clearpdf.ui.onboarding.Onboarding
 import com.chethan616.clearpdf.ui.theme.Candy
 import com.chethan616.clearpdf.ui.theme.ClearTheme
@@ -160,27 +157,17 @@ private fun Shell(vm: AppViewModel, onBrowse: () -> Unit, onPickSignatureImage: 
         }
     }
     BackHandler(enabled = doc != null && vm.toolScreen == null) { vm.closeDocument() }
-    BackHandler(enabled = doc == null && vm.onboarded && !vm.settingsOpen && vm.openNote == null && vm.homeTab != HomeTab.Home && vm.toolScreen == null) { vm.homeTab = HomeTab.Home }
-    BackHandler(enabled = vm.editingPhoto != null) { vm.editingPhoto = null }
-    BackHandler(enabled = doc == null && vm.onboarded && !vm.settingsOpen && vm.openNote == null && vm.homeTab == HomeTab.Home && vm.deskPages.isNotEmpty() && vm.toolScreen == null) { vm.closeDeskPage() }
+    BackHandler(enabled = doc == null && vm.onboarded && !vm.settingsOpen && vm.homeTab != HomeTab.Home && vm.toolScreen == null) { vm.homeTab = HomeTab.Home }
 
     val route = when {
         !vm.onboarded -> "welcome"
         vm.settingsOpen -> "settings"
-        vm.openNote != null -> "note:" + vm.openNote
-        vm.homeTab == HomeTab.Home && vm.deskPages.isNotEmpty() -> "page:" + vm.deskPages.last().name
         else -> vm.homeTab.name
     }
-    val onDesk = doc == null && (route == HomeTab.Home.name || route == "page:Today") && vm.toolScreen == null && vm.signaturePad == null && vm.certSign == null && !vm.idCreate && vm.editingPhoto == null && vm.presenting == null
-    val desk = remember { DeskState(scope) }
-    var dockIntoNote by remember { mutableStateOf(false) }
-    var dockFromNote by remember { mutableStateOf(false) }
+    val onDesk = doc == null && route == HomeTab.Home.name && vm.toolScreen == null && vm.signaturePad == null && vm.certSign == null && !vm.idCreate && vm.presenting == null
     val mood = when {
         route == "welcome" -> AuroraMoods.Welcome
         vm.settingsOpen -> AuroraMoods.Settings
-        vm.openNote != null -> AuroraMoods.Note
-        route == "page:Thoughts" -> AuroraMoods.Thoughts
-        route == "page:Today" -> AuroraMoods.Today
         vm.homeTab == HomeTab.Files -> AuroraMoods.Files
         vm.homeTab == HomeTab.Tools -> AuroraMoods.Tools
         else -> AuroraMoods.Desk
@@ -202,12 +189,9 @@ private fun Shell(vm: AppViewModel, onBrowse: () -> Unit, onPickSignatureImage: 
                     when {
                         r == "welcome" -> Onboarding(vm)
                         r == "settings" -> SettingsScreen(vm)
-                        r.startsWith("note:") -> NoteEditor(vm, r.removePrefix("note:"))
                         r == HomeTab.Files.name -> FilesScreen(vm, onBrowse)
                         r == HomeTab.Tools.name -> ToolsScreen(vm)
-                        r == "page:Today" -> com.chethan616.clearpdf.ui.home.TodayScreen(vm)
-                        r == "page:Thoughts" -> com.chethan616.clearpdf.ui.home.ThoughtsScreen(vm, desk)
-                        else -> HomeScreen(vm, desk)
+                        else -> HomeScreen(vm)
                     }
                 }
             }
@@ -230,44 +214,10 @@ private fun Shell(vm: AppViewModel, onBrowse: () -> Unit, onPickSignatureImage: 
                 vm.signaturePad?.let { SignaturePadScreen(vm, it, onPickSignatureImage) }
                 vm.certSign?.let { CertSignScreen(vm, it) }
                 vm.presenting?.let { d -> com.chethan616.clearpdf.ui.viewer.PresentMode(vm, d) { vm.presenting = null } }
-                vm.editingPhoto?.let { (note, picture) -> com.chethan616.clearpdf.ui.notes.PhotoEditScreen(vm, note, picture) { vm.editingPhoto = null } }
-                vm.editingImage?.let { image -> com.chethan616.clearpdf.ui.notes.PhotoEditScreen(vm, image) { vm.closeImage() } }
-                vm.previewingMap?.let { m ->
-                    com.chethan616.clearpdf.ui.notes.MindMapPreview(
-                        vm, m.doc, m.name.substringBeforeLast('.'),
-                        // made into a note: the note opens here, even for a file another app handed over
-                        onMake = {
-                            vm.previewingMap = null
-                            vm.newMindMap(m.doc)
-                        },
-                    ) { vm.closeMap() }
-                }
                 if (vm.idCreate) CreateIdScreen(vm)
             }
         },
         chrome = {
-            // a note opened from the desk: the dock stays a moment and becomes the note's toolbar; back
-            // on the desk, the note's toolbar becomes the dock again
-            val lastRoute = remember { arrayOf(route) }
-            if (lastRoute[0] != route) {
-                // a mind map has its own bars: it opens and closes like Files or PDFs, without the dock turning into a toolbar
-                fun isMap(r: String) = r.startsWith("note:") && vm.notes.get(r.removePrefix("note:"))?.kind == com.chethan616.clearpdf.notes.NoteKind.Map
-                val intoNote = lastRoute[0] == HomeTab.Home.name && route.startsWith("note:") && doc == null && !isMap(route)
-                val fromNote = lastRoute[0].startsWith("note:") && route == HomeTab.Home.name && doc == null && !isMap(lastRoute[0])
-                if (intoNote != dockIntoNote) dockIntoNote = intoNote
-                if (fromNote != dockFromNote) dockFromNote = fromNote
-                if (vm.noteBarHidden != (intoNote || fromNote)) vm.noteBarHidden = intoNote || fromNote
-                lastRoute[0] = route
-            }
-            // a voice memo started from Thought of the day records in the dock there too
-            val recordingOnPage = doc == null && route == "page:Thoughts" && desk.recorder != null
-            if ((onDesk || dockIntoNote || recordingOnPage) && vm.editingPhoto == null && vm.editingImage == null && vm.previewingMap == null && vm.presenting == null) {
-                CreateDock(vm, desk, onBrowse, intoNote = !onDesk && !recordingOnPage, fromNote = onDesk && dockFromNote) {
-                    dockIntoNote = false
-                    dockFromNote = false
-                    vm.noteBarHidden = false
-                }
-            }
             toast?.let { m ->
                 Box(
                     Modifier.align(Alignment.BottomCenter).navigationBarsPadding()
@@ -304,8 +254,7 @@ private fun Viewer(vm: AppViewModel, doc: OpenDocument) {
             ).then(if (fullWidth) Modifier else Modifier.background(pdfColors.surface)),
         ) {
             com.chethan616.clearpdf.ui.glass.ProvideScreenInk {
-                // a workbook is a grid of its own, not pages
-                if (doc.isSheets) com.chethan616.clearpdf.ui.sheets.SheetViewer(vm, doc) else ViewerScreen(vm, doc)
+                ViewerScreen(vm, doc)
             }
         }
     }
@@ -322,7 +271,6 @@ private fun Spinner() {
 /** How deep a route is: deeper ones push in from the end, going back slides the other way. */
 private fun depth(route: String): Int = when {
     route == "welcome" || route == HomeTab.Home.name -> 0
-    route.startsWith("note:") -> 2
     route == "settings" -> 2
     else -> 1
 }

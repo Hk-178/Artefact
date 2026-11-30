@@ -97,7 +97,6 @@ object ToolCatalog {
     val Export = ToolDef("export", LucideIcons.FileOutput, R.string.common_tool_export, R.string.home_about_export, Candy.Tangerine, setOf("Convert")) { it.toolForFile(FileTool.Export) }
     // one tool for a PDF's password: set one, or take it off for good
     val Protect = ToolDef("protect", LucideIcons.FileLock2, R.string.tool_encryption, R.string.home_about_encryption, Candy.Grape, setOf("Edit")) { it.toolForFile(FileTool.Protect) }
-    val EditPhoto = ToolDef("photo", LucideIcons.Images, R.string.tool_edit_photo, R.string.home_about_edit_photo, Candy.Lemon, setOf("Edit")) { it.pickPhotoToEdit() }
     val Photos = ToolDef("photos", LucideIcons.Images, R.string.desk_photos_to_pdf, R.string.home_about_create, Candy.Lemon, setOf("Create")) { it.pickPhotosToPdf() }
 
     // the tools asked for on the tracker, each one tap from the Tools tab
@@ -107,7 +106,7 @@ object ToolCatalog {
 
     // Text to PDF is a way of Create PDF, and finding a form's fields a part of Fill & Sign: neither
     // is a tile of its own
-    val All = listOf(Edit, FillSign, Scan, Combine, Comment, ReadAloud, Organize, Compress, Export, Crop, Protect, Create, EditPhoto)
+    val All = listOf(Edit, FillSign, Scan, Combine, Comment, ReadAloud, Organize, Compress, Export, Crop, Protect, Create)
 }
 
 /**

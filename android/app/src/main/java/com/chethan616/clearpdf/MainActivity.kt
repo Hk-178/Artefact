@@ -72,28 +72,23 @@ class MainActivity : ComponentActivity() {
     private val pickPhotos = registerForActivityResult(ActivityResultContracts.PickMultipleVisualMedia()) { uris -> vm.onPhotosPicked(uris) }
     private val pickFolder = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri -> uri?.let(vm::addLocalFolder) }
     private val micPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted -> vm.onMicPermission(granted) }
-    private val pickNotePhoto = registerForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri -> vm.onNotePhoto(uri) }
-    private val pickAudio = registerForActivityResult(ActivityResultContracts.GetContent()) { uri -> vm.onAudioPicked(uri) }
-    private val takeNotePhoto = registerForActivityResult(ActivityResultContracts.TakePicture()) { ok -> vm.onNoteCamera(ok) }
 
     private var pendingCameraUri: Uri? = null
-    private var pendingNoteCamera = false
     private val photoPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         val uri = pendingCameraUri
         pendingCameraUri = null
-        if (granted && uri != null) launchSafely { (if (pendingNoteCamera) takeNotePhoto else takePhoto).launch(uri) }
+        if (granted && uri != null) launchSafely { takePhoto.launch(uri) }
         else {
-            if (pendingNoteCamera) vm.onNoteCamera(false) else vm.onScanPhoto(false)
+            vm.onScanPhoto(false)
             vm.tell(getString(R.string.main_error_not_allowed))
         }
     }
 
-    private fun requestPhoto(uri: Uri, note: Boolean) {
+    private fun requestPhoto(uri: Uri) {
         if (checkSelfPermission(android.Manifest.permission.CAMERA) == android.content.pm.PackageManager.PERMISSION_GRANTED) {
-            launchSafely { (if (note) takeNotePhoto else takePhoto).launch(uri) }
+            launchSafely { takePhoto.launch(uri) }
         } else {
             pendingCameraUri = uri
-            pendingNoteCamera = note
             photoPermission.launch(android.Manifest.permission.CAMERA)
         }
     }
@@ -101,7 +96,6 @@ class MainActivity : ComponentActivity() {
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         outState.putString("pendingCameraUri", pendingCameraUri?.toString())
-        outState.putBoolean("pendingNoteCamera", pendingNoteCamera)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -114,7 +108,6 @@ class MainActivity : ComponentActivity() {
         window.isNavigationBarContrastEnforced = false
         super.onCreate(savedInstanceState)
         pendingCameraUri = savedInstanceState?.getString("pendingCameraUri")?.let(Uri::parse)
-        pendingNoteCamera = savedInstanceState?.getBoolean("pendingNoteCamera") == true
         com.chethan616.clearpdf.ui.utils.AppLocale.migrateLegacyLocale(this)
         if (savedInstanceState == null) openFromIntent(intent)
         collectRequests()
@@ -155,19 +148,11 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch {
             for (f in vm.cameraShots) {
                 val uri = FileProvider.getUriForFile(this@MainActivity, "$packageName.files", f)
-                requestPhoto(uri, note = false)
+                requestPhoto(uri)
             }
         }
         lifecycleScope.launch { for (d in vm.imagePicks) launchSafely { pickImage.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) } }
         lifecycleScope.launch { for (u in vm.photoPicks) launchSafely { pickPhotos.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) } }
-        lifecycleScope.launch { for (u in vm.notePhotoPicks) launchSafely { pickNotePhoto.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) } }
-        lifecycleScope.launch { for (u in vm.audioPicks) launchSafely { pickAudio.launch("audio/*") } }
-        lifecycleScope.launch {
-            for (f in vm.noteCameraShots) {
-                val uri = FileProvider.getUriForFile(this@MainActivity, "$packageName.files", f)
-                requestPhoto(uri, note = true)
-            }
-        }
         // the folder picker opens at Documents, where PDFs usually are (Download itself can't be chosen)
         val documents = android.provider.DocumentsContract.buildDocumentUri("com.android.externalstorage.documents", "primary:Documents")
         lifecycleScope.launch { for (u in vm.accessRequests) launchSafely { pickFolder.launch(documents) } }
@@ -235,16 +220,6 @@ class MainActivity : ComponentActivity() {
         // from Quick Preview: its own copy when Android didn't pass the original on
         val local = intent?.getStringExtra(EXTRA_LOCAL_COPY)?.let(::File)?.takeIf { it.isFile && it.canonicalPath.startsWith(filesDir.canonicalPath) }
         val fromPreview = intent?.getBooleanExtra(EXTRA_FROM_PREVIEW, false) == true
-        intent?.getStringExtra(com.chethan616.clearpdf.widget.EXTRA_OPEN_NOTE)?.let(vm::openNoteFromWidget)
-        intent?.getStringExtra(com.chethan616.clearpdf.widget.EXTRA_OPEN_RECENT)?.let { vm.open(Uri.parse(it)) }
-        if (intent?.getBooleanExtra(com.chethan616.clearpdf.widget.EXTRA_OPEN_FILES, false) == true) {
-            vm.filesShowRecent = true
-            vm.homeTab = com.chethan616.clearpdf.ui.home.HomeTab.Files
-        }
-        if (intent?.getBooleanExtra(com.chethan616.clearpdf.widget.EXTRA_OPEN_STARRED, false) == true) {
-            vm.filesShowStarred = true
-            vm.homeTab = com.chethan616.clearpdf.ui.home.HomeTab.Files
-        }
         when {
             uri != null -> vm.open(uri, fromOtherApp = true, copy = local, fromPreview = fromPreview)
             local != null -> vm.open(Uri.fromFile(local), fromOtherApp = true, fromPreview = fromPreview)

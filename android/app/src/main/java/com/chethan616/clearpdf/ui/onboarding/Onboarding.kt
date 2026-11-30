@@ -58,7 +58,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.lerp
 import com.chethan616.clearpdf.R
-import com.chethan616.clearpdf.notes.checkItem
 import com.chethan616.clearpdf.ui.AppViewModel
 import com.chethan616.clearpdf.ui.LucideIcons
 import com.chethan616.clearpdf.ui.screenColumn
@@ -69,12 +68,8 @@ import com.chethan616.clearpdf.ui.glass.GlassChip
 import com.chethan616.clearpdf.ui.glass.GlassHost
 import com.chethan616.clearpdf.ui.glass.GlassPill
 import com.chethan616.clearpdf.ui.home.CardShape
-import com.chethan616.clearpdf.ui.home.CheckPill
 import com.chethan616.clearpdf.ui.home.CollectionCard
-import com.chethan616.clearpdf.ui.home.Waveform
 import com.chethan616.clearpdf.ui.home.cardPaint
-import com.chethan616.clearpdf.ui.mascot.Mascot
-import com.chethan616.clearpdf.ui.mascot.MascotMood
 import com.chethan616.clearpdf.ui.theme.Candy
 import com.chethan616.clearpdf.ui.theme.ClearType
 import com.chethan616.clearpdf.ui.theme.Tone
@@ -127,7 +122,7 @@ fun Onboarding(vm: AppViewModel, pager: PagerState = rememberPagerState { Welcom
             // how far this page is from the middle, read only while drawing: a swipe moves the
             // pages and their cards without recomposing a thing
             val offset = remember(pager, page) { { (pager.currentPage - page) + pager.currentPageOffsetFraction } }
-            // a page that is out of sight and not about to be: its mascot stops redrawing
+            // a page that is out of sight and not about to be
             val idle = remember(pager, page) { derivedStateOf { !pager.isScrollInProgress && pager.currentPage != page } }
             Column(
                 Modifier.fillMaxSize().graphicsLayer {
@@ -294,12 +289,6 @@ private fun Modifier.flyIn(tilt: Float, from: Offset, delayMs: Long, swayWith: (
     ).throttleBackdrops { moving.value }
 }
 
-/** A mascot that stops redrawing while its page is out of sight ([idle] is read here, so only this recomposes). */
-@Composable
-private fun PagedMascot(type: String, mood: MascotMood, size: Dp, idle: State<Boolean>, modifier: Modifier = Modifier) {
-    Mascot(type, mood, size, modifier, paused = idle.value)
-}
-
 /** Today, as the welcome's cards write it: made once, not on every frame. */
 @Composable
 private fun rememberDate(pattern: String): String = remember(pattern) { SimpleDateFormat(pattern, Locale.getDefault()).format(Date()) }
@@ -328,14 +317,12 @@ private fun Hello(sway: () -> Float, idle: State<Boolean>) {
                 ).glowing(c),
             )
         }
-        // the mock's three tilted cards: a note, a picture with a mascot, today's date
+        // the mock's tilted cards: a picture, today's date
         Box(Modifier.fillMaxWidth().weight(1f).padding(top = 8.dp)) {
-            NotePaper(Modifier.align(Alignment.TopStart).padding(start = 20.dp).width(186.dp).flyIn(-7f, Offset(-200f, 60f), 120, sway))
             Box(
                 Modifier.align(Alignment.TopEnd).padding(end = 20.dp, top = 46.dp).size(148.dp, 184.dp).flyIn(6f, Offset(220f, 40f), 220, sway)
                     .clip(CardShape).background(Brush.linearGradient(listOf(Color(0xFF8EC5FC), Color(0xFFE0C3FC), Color(0xFFF9C6D3)))),
             ) {
-                PagedMascot("flower", MascotMood.Happy, 92.dp, idle, Modifier.align(Alignment.Center))
                 Text(stringResource(R.string.welcome_card_highlights), style = ClearType.Title.copy(fontSize = 15.sp), color = Color.White, modifier = Modifier.padding(14.dp))
             }
             DateCard(Modifier.align(Alignment.TopStart).padding(start = 44.dp, top = 168.dp).width(176.dp).flyIn(-2f, Offset(0f, 200f), 320, sway))
@@ -343,16 +330,6 @@ private fun Hello(sway: () -> Float, idle: State<Boolean>) {
     }
 }
 
-@Composable
-private fun NotePaper(modifier: Modifier) {
-    val tone = clear.tone(Tone.Paper)
-    Column(modifier.cardPaint(tone).padding(16.dp)) {
-        Text(stringResource(R.string.seed_note_title), style = ClearType.Title.copy(fontSize = 15.sp), color = tone.accent)
-        Text(rememberDate("d MMM yyyy"), style = ClearType.Caption.copy(fontSize = 10.sp), color = tone.ink.copy(alpha = 0.5f))
-        Spacer(Modifier.height(10.dp))
-        Text(stringResource(R.string.welcome_note_body), style = ClearType.Caption.copy(fontSize = 12.sp, lineHeight = 16.sp), color = tone.ink.copy(alpha = 0.75f), maxLines = 4)
-    }
-}
 
 @Composable
 private fun DateCard(modifier: Modifier) {
@@ -388,20 +365,14 @@ private fun OneDesk(sway: () -> Float) {
                         Text(stringResource(R.string.seed_list_title), style = ClearType.DotTitle.copy(fontSize = 22.sp, lineHeight = 24.sp), color = tone.ink, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
                         Spacer(Modifier.height(10.dp))
                         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            CheckPill(checkItem(stringResource(R.string.seed_list_1), true), tone) {}
-                            CheckPill(checkItem(stringResource(R.string.seed_list_2)), tone) {}
+                            Text(stringResource(R.string.seed_list_1), style = ClearType.Body, color = tone.ink)
+                            Text(stringResource(R.string.seed_list_2), style = ClearType.Body, color = tone.ink)
                         }
                     }
                 }
                 CollectionCard(stringResource(R.string.desk_word_files), c.tone(Tone.Butter), {}, Modifier.fillMaxWidth().flyIn(2f, Offset(-80f, 200f), 180, sway, cache = true), height = 104.dp)
             }
             Column(Modifier.weight(1f).padding(top = 30.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                // the desk's own voice card, as the mock draws it
-                com.chethan616.clearpdf.ui.home.VoiceCard(
-                    remember { com.chethan616.clearpdf.notes.Note("welcome-voice", com.chethan616.clearpdf.notes.NoteKind.Voice) },
-                    playing = false, progress = { 0f }, onPlay = {}, onLong = {},
-                    modifier = Modifier.fillMaxWidth().flyIn(4f, Offset(120f, 100f), 140, sway, cache = true),
-                )
                 CollectionCard(stringResource(R.string.desk_word_pdf), c.tone(Tone.Orchid), {}, Modifier.fillMaxWidth().flyIn(-4f, Offset(140f, 220f), 240, sway, cache = true), height = 104.dp)
             }
         }
@@ -478,9 +449,6 @@ private fun Promise(sway: () -> Float, idle: State<Boolean>) {
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            // the star alone: the lumpy cloud bot is gone from the welcome
-            PagedMascot("star", MascotMood.Happy, 108.dp, idle, Modifier.flyIn(0f, Offset(0f, 160f), 100, sway))
-            Spacer(Modifier.height(4.dp))
             listOf(
                 Triple(LucideIcons.ShieldCheck, R.string.welcome_promise_1, Candy.Mint),
                 Triple(LucideIcons.UserRound, R.string.welcome_promise_2, Candy.Sky),

@@ -127,8 +127,7 @@ class AppViewModel(app: Application, private val saved: SavedStateHandle) : Andr
                 val same = list.filter { it.uri == k || sameFile(it.name, it.size) == k }
                 if (v) same.any { it.starred } else same.none { it.starred }
             }
-            // the home screen's Recent and Starred widgets are the desk's Recent card
-            runCatching { com.chethan616.clearpdf.widget.Widgets.refreshRecent(this@AppViewModel) }
+            // the home screen's Recent and Starred lists are the desk's Recent card
         }
     }
 
@@ -983,8 +982,6 @@ class AppViewModel(app: Application, private val saved: SavedStateHandle) : Andr
     fun updateCleanAppearance(clean: Boolean) {
         cleanAppearance = clean
         appPrefs.edit().putBoolean("cleanAppearance", clean).apply()
-        com.chethan616.clearpdf.widget.Widgets.refreshAll(getApplication())
-        com.chethan616.clearpdf.widget.Widgets.refreshRecent(this, force = true)
     }
 
     /**
@@ -1141,12 +1138,9 @@ class AppViewModel(app: Application, private val saved: SavedStateHandle) : Andr
     fun onMicPermission(granted: Boolean) {
         val p = pendingVoice
         pendingVoice = null
-        val m = pendingMic
-        pendingMic = null
         when {
             !granted -> tell(text(R.string.msg_voice_no_mic))
             p != null -> voicePrompt = p
-            m != null -> m()
         }
     }
 
@@ -2750,12 +2744,7 @@ class AppViewModel(app: Application, private val saved: SavedStateHandle) : Andr
         }
     }
 
-    // ---- Notes, lists and voice memos ----------------------------------------------------------
-
-    val notes = com.chethan616.clearpdf.notes.Notes(app, viewModelScope)
-
-    /** The note open in the editor. */
-    var openNote by mutableStateOf<String?>(null)
+    // ---- Word editing -------------------------------------------------------------------------
 
     /** The Word document being edited (typing and formatting with WordCraft), if one is. */
     var wordEditing by mutableStateOf<OpenDocument?>(null)
@@ -2867,49 +2856,7 @@ class AppViewModel(app: Application, private val saved: SavedStateHandle) : Andr
         }
     }
 
-    /** A note's picture being edited (note id, picture name), over everything. */
-    var editingPhoto by mutableStateOf<Pair<String, String>?>(null)
-
-    /** A mind map file (OPML) opened, shown as a map over everything. */
-    internal var previewingMap by mutableStateOf<OpenedMap?>(null)
-
-    /** The map preview closed: back to the app that opened the file, if one did. */
-    fun closeMap() {
-        val map = previewingMap ?: return
-        previewingMap = null
-        if (map.fromOtherApp) leave.trySend(Unit)
-    }
-
-    /** A picture file opened (from Files, Recent or another app), in the photo editor over everything. */
-    var editingImage by mutableStateOf<OpenedImage?>(null)
-
-    /** The photo editor closed on an opened picture: back to the app that opened it, if one did. */
-    fun closeImage() {
-        val image = editingImage ?: return
-        editingImage = null
-        if (image.fromOtherApp) leave.trySend(Unit)
-    }
-
-    /**
-     * The edited picture [file] of [image], saved to Downloads beside the original (which is left as
-     * it was) as "<name> edited.jpg".
-     */
-    suspend fun saveEditedImage(image: OpenedImage, file: File) {
-        runCatching {
-            val name = DocumentFiles.safeName("${image.file.name.substringBeforeLast('.')} edited.jpg")
-            withContext(Dispatchers.IO) { files.saveToDownloads(file, name, "image/jpeg") }
-            tell(text(R.string.msg_saved_downloads, name))
-        }.onFailure { tell(it.userMessage) }
-    }
-
-    /** The desk's dock is turning into the open note's toolbar: the toolbar waits, unseen, until it has. */
-    var noteBarHidden by mutableStateOf(false)
-
-    /** The note toolbar's glass, measured, for the dock to become. */
-    var noteBarSize by mutableStateOf(androidx.compose.ui.unit.IntSize.Zero)
-
-    /** Where the note's toolbar ends, in window px (it rides up with the keyboard). Read while drawing. */
-    var noteBarBottom by androidx.compose.runtime.mutableFloatStateOf(0f)
+    /** Nothing extra over everything; notes, maps and pictures are no longer opened here. */
 
     /** Files other apps open show in Quick Preview's floating card first (else straight in the viewer). */
     var quickPreview by mutableStateOf(appPrefs.getBoolean("quickPreview", true))
@@ -2927,7 +2874,6 @@ class AppViewModel(app: Application, private val saved: SavedStateHandle) : Andr
     fun finishOnboarding() {
         onboarded = true
         appPrefs.edit().putBoolean("onboarded", true).apply()
-        seedNotes()
     }
 
     fun showWelcomeAgain() {
@@ -2935,245 +2881,9 @@ class AppViewModel(app: Application, private val saved: SavedStateHandle) : Andr
         onboarded = false
     }
 
-    /** A fresh desk gets a welcome note and a small list, so it shows what it's for. */
-    fun seedNotes() {
-        viewModelScope.launch {
-            snapshotFlow { notes.loaded }.first { it }
-            if (!notes.isFresh || notes.all.isNotEmpty()) return@launch
-            // the list last, so it's the newest: it leads the desk, as in the design
-            notes.create(com.chethan616.clearpdf.notes.NoteKind.Text, text(R.string.seed_note_title), text(R.string.seed_note_body))
-            delay(5)
-            notes.create(
-                com.chethan616.clearpdf.notes.NoteKind.List, text(R.string.seed_list_title),
-                items = listOf(
-                    com.chethan616.clearpdf.notes.checkItem(text(R.string.seed_list_1)),
-                    com.chethan616.clearpdf.notes.checkItem(text(R.string.seed_list_2)),
-                    com.chethan616.clearpdf.notes.checkItem(text(R.string.seed_list_3)),
-                ),
-            )
-        }
-    }
+    /** (Notes, lists and voice memos were removed.) */
 
-    /** A new note (or list) straight into the editor. */
-    fun newNote(kind: com.chethan616.clearpdf.notes.NoteKind) {
-        if (kind == com.chethan616.clearpdf.notes.NoteKind.Map) return newMindMap(null)
-        val items = if (kind == com.chethan616.clearpdf.notes.NoteKind.List) listOf(com.chethan616.clearpdf.notes.checkItem("")) else emptyList()
-        openNote = notes.create(kind, items = items).id
-    }
 
-    /** A new mind-map note (of [from], a note's outline seen as a map, or an empty centre) opened to work on. */
-    internal fun newMindMap(from: com.chethan616.clearpdf.ui.notes.MindDoc?) {
-        val doc = from ?: com.chethan616.clearpdf.ui.notes.MindDoc(com.chethan616.clearpdf.ui.notes.MindNode(""))
-        val note = doc.asNote()
-        notes.add(note)
-        openNote = note.id
-    }
-
-    fun closeNote() {
-        val id = openNote ?: return
-        openNote = null
-        val note = notes.get(id)
-        if (note != null && note.thought != 0L && note.updated == note.created) {
-            // a thought read but not written on isn't kept; the editor finishes leaving first
-            viewModelScope.launch {
-                delay(700)
-                val still = notes.get(id)
-                if (openNote != id && still != null && still.updated == still.created) notes.delete(id)
-            }
-        } else {
-            notes.prune(id)
-        }
-    }
-
-    /** Run [action] once the microphone is allowed (asking for it first if need be). */
-    fun withMic(action: () -> Unit) {
-        val app = getApplication<Application>()
-        if (androidx.core.content.ContextCompat.checkSelfPermission(app, android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED) {
-            action()
-        } else {
-            pendingMic = action
-            micRequests.trySend(Unit)
-        }
-    }
-
-    internal var pendingMic: (() -> Unit)? = null
-
-    /** A picture for the open note: from the photo picker, or the camera. */
-    val notePhotoPicks = Channel<Unit>(Channel.CONFLATED)
-    val noteCameraShots = Channel<File>(Channel.CONFLATED)
-    private var noteShot: File? = null
-
-    fun pickNotePhoto() {
-        notePhotoPicks.trySend(Unit)
-    }
-
-    /** Asks for an audio file to bring onto the desk as a voice note. */
-    val audioPicks = Channel<Unit>(Channel.CONFLATED)
-
-    fun pickAudio() {
-        audioPicks.trySend(Unit)
-    }
-
-    /**
-     * An audio file (m4a, mp3, wav, ogg…) copied into the notes as a voice note of its own: it
-     * plays, renames, pins and deletes like one recorded here. Its length is read from the file;
-     * its wave is drawn even (the sound isn't analysed).
-     */
-    fun onAudioPicked(uri: Uri?) {
-        uri ?: return
-        viewModelScope.launch {
-            val note = withContext(Dispatchers.IO) {
-                runCatching {
-                    val resolver = getApplication<Application>().contentResolver
-                    val name = resolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
-                        if (c.moveToFirst() && !c.isNull(0)) c.getString(0) else null
-                    }.orEmpty()
-                    val known = setOf("m4a", "mp3", "wav", "aac", "ogg", "opus", "flac", "amr", "3gp", "mp4")
-                    val ext = name.substringAfterLast('.', "").lowercase().takeIf { it in known } ?: when (resolver.getType(uri)) {
-                        "audio/mpeg" -> "mp3"
-                        "audio/wav", "audio/x-wav" -> "wav"
-                        "audio/ogg" -> "ogg"
-                        else -> "m4a"
-                    }
-                    val f = notes.newMedia(ext)
-                    resolver.openInputStream(uri)?.use { input -> f.outputStream().use { input.copyTo(it) } } ?: error("unreadable")
-                    val retriever = android.media.MediaMetadataRetriever()
-                    val ms = try {
-                        retriever.setDataSource(f.absolutePath)
-                        retriever.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L
-                    } finally {
-                        runCatching { retriever.release() }
-                    }
-                    if (ms <= 0L) {
-                        f.delete()
-                        error("not audio")
-                    }
-                    com.chethan616.clearpdf.notes.Note(
-                        java.util.UUID.randomUUID().toString(), com.chethan616.clearpdf.notes.NoteKind.Voice,
-                        title = name.substringBeforeLast('.').take(80), audio = f.name, durationMs = ms,
-                        wave = List(48) { i -> 0.35f + 0.3f * kotlin.math.abs(kotlin.math.sin(i * 0.9f)) },
-                    )
-                }.getOrNull()
-            }
-            if (note == null) tell(text(R.string.common_file_unreadable))
-            else {
-                notes.add(note)
-                tell(text(R.string.voice_imported))
-            }
-        }
-    }
-
-    /** A voice note's recording saved to Downloads under its name, in the format it is kept in. */
-    fun exportVoice(note: com.chethan616.clearpdf.notes.Note) {
-        val audio = note.audio ?: return
-        viewModelScope.launch {
-            runCatching {
-                var source = notes.file(audio)
-                var ext = audio.substringAfterLast('.', "wav").lowercase()
-                // a recording is kept as WAV: it leaves as m4a (AAC), which every player and chat app takes
-                var converted: File? = null
-                if (ext == "wav") {
-                    val m4a = tempFile("m4a")
-                    if (withContext(Dispatchers.IO) { com.chethan616.clearpdf.notes.wavToM4a(source, m4a) }) {
-                        converted = m4a
-                        source = m4a
-                        ext = "m4a"
-                    }
-                }
-                val mime = when (ext) {
-                    "wav" -> "audio/wav"
-                    "mp3" -> "audio/mpeg"
-                    "ogg", "opus" -> "audio/ogg"
-                    "flac" -> "audio/flac"
-                    else -> "audio/mp4"
-                }
-                val name = (note.title.ifBlank { text(R.string.voice_export_name) }).replace(Regex("""[\\/:*?"<>|]"""), " ").trim() + ".$ext"
-                withContext(Dispatchers.IO) {
-                    // saveToDownloads takes the file it is given: hand it a copy
-                    val copy = tempFile(ext)
-                    source.copyTo(copy, overwrite = true)
-                    try {
-                        files.saveToDownloads(copy, name, mime)
-                    } finally {
-                        copy.delete()
-                        converted?.delete()
-                    }
-                }
-                tell(text(R.string.msg_saved_downloads, name))
-            }.onFailure { tell(it.userMessage) }
-        }
-    }
-
-    fun takeNotePhoto() {
-        val f = notes.newMedia("jpg")
-        noteShot = f
-        noteCameraShots.trySend(f)
-    }
-
-    /** The Tools tab's Edit photo: a picture is asked for, then opened in the photo editor. */
-    private var photoToolPending = false
-
-    /** The edited picture also goes to Downloads when the editor was opened as a tool. */
-    var photoSaveCopy = false
-
-    fun pickPhotoToEdit() {
-        photoToolPending = true
-        notePhotoPicks.trySend(Unit)
-    }
-
-    /** A copy of the picture just edited, saved to Downloads (only after [pickPhotoToEdit]). */
-    fun savePhotoCopy(file: File) {
-        if (!photoSaveCopy) return
-        photoSaveCopy = false
-        viewModelScope.launch {
-            runCatching {
-                val name = "Artefact photo ${java.text.SimpleDateFormat("yyyy-MM-dd HH-mm-ss", java.util.Locale.ROOT).format(java.util.Date())}.jpg"
-                withContext(Dispatchers.IO) {
-                    val copy = tempFile("jpg")
-                    file.copyTo(copy, overwrite = true)
-                    try {
-                        files.saveToDownloads(copy, name, "image/jpeg")
-                    } finally {
-                        copy.delete()
-                    }
-                }
-                tell(text(R.string.msg_saved_downloads, name))
-            }.onFailure { tell(it.userMessage) }
-        }
-    }
-
-    fun onNotePhoto(uri: Uri?) {
-        if (photoToolPending) {
-            // a picture for the editor: it is kept as a note of its own on the desk, and edited there
-            photoToolPending = false
-            uri ?: return
-            viewModelScope.launch {
-                val name = notes.importImage(uri) ?: return@launch tell(text(R.string.common_file_unreadable))
-                val note = com.chethan616.clearpdf.notes.Note(java.util.UUID.randomUUID().toString(), com.chethan616.clearpdf.notes.NoteKind.Text, images = listOf(name))
-                notes.add(note)
-                photoSaveCopy = true
-                editingPhoto = note.id to name
-            }
-            return
-        }
-        val id = openNote ?: return
-        uri ?: return
-        viewModelScope.launch {
-            val name = notes.importImage(uri) ?: return@launch tell(text(R.string.common_file_unreadable))
-            notes.get(id)?.let { notes.put(it.copy(images = it.images + name)) }
-        }
-    }
-
-    fun onNoteCamera(ok: Boolean) {
-        val f = noteShot ?: return
-        noteShot = null
-        val id = openNote
-        if (!ok || id == null || !f.isFile || f.length() == 0L) {
-            f.delete()
-            return
-        }
-        notes.get(id)?.let { notes.put(it.copy(images = it.images + f.name)) }
-    }
 
     // ---- Home, Files, Search -----------------------------------------------------------------
 
@@ -3199,21 +2909,6 @@ class AppViewModel(app: Application, private val saved: SavedStateHandle) : Andr
     fun updateOwnerName(name: String) {
         ownerName = name.trim()
         appPrefs.edit().putString("ownerName", ownerName).apply()
-    }
-
-    /** The desk's own pages open over it (Today, Thought of the day), the last one showing. */
-    val deskPages = androidx.compose.runtime.mutableStateListOf<com.chethan616.clearpdf.ui.home.DeskPage>()
-
-    /** Open desk page [p] over the desk (or bring it forward). */
-    fun openDeskPage(p: com.chethan616.clearpdf.ui.home.DeskPage) {
-        deskPages.remove(p)
-        deskPages.add(p)
-        homeTab = com.chethan616.clearpdf.ui.home.HomeTab.Home
-    }
-
-    /** Back from the desk page showing. */
-    fun closeDeskPage() {
-        if (deskPages.isNotEmpty()) deskPages.removeAt(deskPages.lastIndex)
     }
 
     /** Bumped when the desk's hand-made order changes (the desk reads it again). */
@@ -3311,16 +3006,7 @@ class AppViewModel(app: Application, private val saved: SavedStateHandle) : Andr
     }
 
     /** Back from the access page (or the app resumed): look again. */
-    /** A note a home screen widget asked for, opened once the notes have loaded. */
-    fun openNoteFromWidget(id: String) {
-        viewModelScope.launch {
-            snapshotFlow { notes.loaded }.first { it }
-            if (notes.get(id) != null) openNote = id
-        }
-    }
-
     fun onResumed() {
-        notes.reload()
         val had = hasFileAccess
         hasFileAccess = com.chethan616.clearpdf.engine.LocalFiles.hasAccess(getApplication())
         if (hasFileAccess && !had) scanLocal(force = true)
@@ -3751,17 +3437,6 @@ class AppViewModel(app: Application, private val saved: SavedStateHandle) : Andr
     // Last in the class: initializers and init blocks run in source order, and this coroutine can run
     // straight away (a started engine) or on another thread, so every property must exist first.
     init {
-        // Remove generated quote notes that were never edited. The editable starter note remains.
-        viewModelScope.launch {
-            snapshotFlow { notes.loaded }.first { it }
-            migrateStarterList()
-            val res = getApplication<Application>().resources
-            notes.all.filter { it.thought != 0L }.forEach { n ->
-                val seed = com.chethan616.clearpdf.notes.thoughtFor(res, n.thought)
-                val untouched = (n.title == seed.quote && n.body == seed.reflection) || (n.title.isBlank() && n.body.isBlank())
-                if (untouched && n.images.isEmpty() && n.audio == null) notes.delete(n.id)
-            }
-        }
         viewModelScope.launch {
             application.engine.await().onSuccess { engine = it }.onFailure { engineProblem = it.userMessage }
             refreshRecents()
@@ -3775,29 +3450,6 @@ class AppViewModel(app: Application, private val saved: SavedStateHandle) : Andr
             }
         }
     }
-
-    /** Upgrade only the untouched demo checklist from older installs, leaving user lists alone. */
-    private fun migrateStarterList() {
-        if (appPrefs.getBoolean("starterListMigrated", false)) return
-        val legacy = listOf(
-            listOf("Shopping List", "Vegetables", "Fruits", "Grocery"),
-            listOf("قائمة التسوق", "خضروات", "فواكه", "بقالة"),
-            listOf("Einkaufsliste", "Gemüse", "Obst", "Lebensmittel"),
-            listOf("Lista de la compra", "Verduras", "Fruta", "Despensa"),
-            listOf("Liste de courses", "Légumes", "Fruits", "Épicerie"),
-            listOf("Lista della spesa", "Verdure", "Frutta", "Dispensa"),
-            listOf("Lista de compras", "Legumes", "Fruta", "Mercearia"),
-            listOf("Lista de compras", "Legumes", "Frutas", "Mercado"),
-            listOf("Список покупок", "Овощи", "Фрукты", "Продукты"),
-        )
-        val title = text(R.string.seed_list_title)
-        val taskLabels = listOf(text(R.string.seed_list_1), text(R.string.seed_list_2), text(R.string.seed_list_3))
-        notes.all.filter { it.kind == com.chethan616.clearpdf.notes.NoteKind.List && it.items.size == 3 && it.body.isBlank() && it.images.isEmpty() }.forEach { note ->
-            val old = legacy.firstOrNull { seed -> note.title == seed[0] && note.items.map { it.text } == seed.drop(1) }
-            if (old != null) notes.put(note.copy(title = title, items = note.items.mapIndexed { index, item -> item.copy(text = taskLabels[index], done = false) }))
-        }
-        appPrefs.edit().putBoolean("starterListMigrated", true).apply()
-    }
 }
 
 /** The most files Create PDF converts at once. */
@@ -3806,8 +3458,4 @@ private const val MAX_CREATE_FILES = 12
 /** A green banner saying a job worked, with the way to undo it. */
 class SuccessBanner(val text: String, val undo: (() -> Unit)?)
 
-/** A picture file opened in the photo editor: where it came from, its working copy, and whether another app handed it over. */
-data class OpenedImage(val uri: Uri, val file: File, val fromOtherApp: Boolean)
 
-/** A mind map file (OPML) opened to look at: where it came from, its name, the map, and whether another app handed it over. */
-internal data class OpenedMap(val uri: Uri, val name: String, val doc: com.chethan616.clearpdf.ui.notes.MindDoc, val fromOtherApp: Boolean)

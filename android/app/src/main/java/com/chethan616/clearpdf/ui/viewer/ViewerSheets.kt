@@ -593,7 +593,7 @@ fun DocumentInfoSheet(vm: AppViewModel, doc: OpenDocument) {
             val tiles = buildList {
                 add(Triple(LucideIcons.FileText, stringResource(if (doc.isSlides) R.string.info_slides else R.string.info_pages), doc.pageCount.toString()))
                 add(Triple(LucideIcons.FileArchive, stringResource(R.string.info_size), android.text.format.Formatter.formatShortFileSize(context, info.fileSize.toLong())))
-                if (first != null && !doc.isSheets) add(Triple(LucideIcons.Crop, stringResource(R.string.info_page_size), pageSizeName(first.width, first.height)))
+                if (first != null) add(Triple(LucideIcons.Crop, stringResource(R.string.info_page_size), pageSizeName(first.width, first.height)))
                 if (!location.isNullOrBlank()) add(Triple(LucideIcons.FolderOpen, stringResource(R.string.info_where), location))
             }
             Column(Modifier.padding(horizontal = 14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
