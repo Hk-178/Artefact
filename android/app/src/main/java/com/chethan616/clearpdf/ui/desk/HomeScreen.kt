@@ -123,7 +123,7 @@ fun HomeScreen(vm: AppViewModel, onBrowse: () -> Unit) {
                 )
                 Box(Modifier.weight(1f).fillMaxHeight()) {
                     Column(Modifier.fillMaxSize().screenColumn()) {
-                        HomeHeader(vm, allCount, clean) { menuOpen = true }
+                        HomeHeader(vm, allCount, clean) { at -> menuAnchor = at; menuOpen = true }
                         FilesSearchField(query, { query = it }, clean, onSearch = {})
                         HomeList(
                             vm = vm, query = query, results = results, recents = recents, starred = starred, local = local,
@@ -135,7 +135,7 @@ fun HomeScreen(vm: AppViewModel, onBrowse: () -> Unit) {
             }
         } else {
             Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))) {
-                HomeHeader(vm, allCount, clean) { menuOpen = true }
+                HomeHeader(vm, allCount, clean) { at -> menuAnchor = at; menuOpen = true }
                 FilesSearchField(query, { query = it }, clean, onSearch = {})
                 HomeList(
                     vm = vm, query = query, results = results, recents = recents, starred = starred, local = local,
@@ -150,9 +150,9 @@ fun HomeScreen(vm: AppViewModel, onBrowse: () -> Unit) {
     if (menuOpen) {
         val anchor = menuAnchor ?: Rect.Zero
         val items = buildList {
-            add(GlassMenuItem(stringResource(R.string.home_refresh), LucideIcons.RotateCw) { vm.scanLocal(force = true) })
-            add(GlassMenuItem(stringResource(R.string.home_add_folder), LucideIcons.FolderPlus) { vm.requestFileAccess() })
-            if (recents.isNotEmpty()) add(GlassMenuItem(stringResource(R.string.home_clear_recent), LucideIcons.BrushCleaning) { confirmClear = true })
+            add(GlassMenuItem(stringResource(R.string.home_refresh), LucideIcons.RotateCw, onClick = { vm.scanLocal(force = true) }))
+            add(GlassMenuItem(stringResource(R.string.home_add_folder), LucideIcons.FolderPlus, onClick = { vm.requestFileAccess() }))
+            if (recents.isNotEmpty()) add(GlassMenuItem(stringResource(R.string.home_clear_recent), LucideIcons.BrushCleaning, onClick = { confirmClear = true }))
         }
         GlassMenu(anchor = anchor, onDismiss = { menuOpen = false }, items = items)
     }
@@ -239,7 +239,13 @@ private fun HomeList(
             if (!vm.hasFileAccess && local.isEmpty()) {
                 item(key = "noaccess") { NoAccess(vm) }
             } else if (local.isEmpty()) {
-                item(key = "nofiles") { EmptyNote(stringResource(R.string.home_no_pdfs_title), stringResource(R.string.home_no_pdfs_body), stringResource(R.string.home_add_folder)) { vm.requestFileAccess() } }
+                // when nothing exists anywhere, EmptyDocuments below speaks for the whole screen
+                if (!nothing) item(key = "nofiles") {
+                    EmptyNote(
+                        stringResource(R.string.home_no_pdfs_title), stringResource(R.string.home_no_pdfs_body),
+                        stringResource(R.string.home_add_folder),
+                    ) { vm.requestFileAccess() }
+                }
             } else if (folder != null) {
                 val list = local.filter { it.location == folder }
                 fileSection(vm, "device-$folder", folder, list, recent = false)
@@ -348,7 +354,7 @@ private fun HomeSidebar(recents: Int, starred: Int, local: List<FileRow>, sectio
     val folders = local.groupBy { it.location }
     Column(Modifier.width(240.dp).fillMaxHeight().padding(horizontal = 12.dp, vertical = 16.dp)) {
         Spacer(Modifier.height(8.dp))
-        SidebarItem(LucideIcons.Clock, stringResource(R.string.home_list_recent), recents, section == 0 && folder == null, Candy.Tomato) { onSelect(0, null) }
+        SidebarItem(LucideIcons.RotateCcw, stringResource(R.string.home_list_recent), recents, section == 0 && folder == null, Candy.Tomato) { onSelect(0, null) }
         SidebarItem(LucideIcons.Star, stringResource(R.string.home_list_starred), starred, section == 1 && folder == null, Candy.Tangerine) { onSelect(1, null) }
         SidebarItem(LucideIcons.Smartphone, stringResource(R.string.home_list_on_device), local.size, section == 2 && folder == null, Candy.Sky) { onSelect(2, null) }
         Spacer(Modifier.height(24.dp))

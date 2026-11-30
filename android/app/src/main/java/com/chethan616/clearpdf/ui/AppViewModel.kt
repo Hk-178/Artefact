@@ -2973,7 +2973,7 @@ class AppViewModel(app: Application, private val saved: SavedStateHandle) : Andr
         val list = recentList
         recentRowsMemo?.let { (from, rows) -> if (from === list) return rows }
         val rows = list.map { r ->
-            com.chethan616.clearpdf.ui.home.FileRow(r.uri, r.name, thumbPathFor(r.uri), locationOf(r.uri), r.opened, r.size, r.starred) { open(Uri.parse(r.uri)) }
+            com.chethan616.clearpdf.ui.home.FileRow(r.uri, r.name, thumbPathFor(r.uri), locationOf(r.uri), r.opened, r.size, r.starred) { openFromList(Uri.parse(r.uri), r.name) }
         }
         recentRowsMemo = list to rows
         return rows
@@ -2991,7 +2991,7 @@ class AppViewModel(app: Application, private val saved: SavedStateHandle) : Andr
         val stars = recentList.filter { it.starred }.flatMap { listOf(it.uri, sameFile(it.name, it.size)) }.toSet()
         return localFiles.map { f ->
             val key = f.uri.toString()
-            com.chethan616.clearpdf.ui.home.FileRow(key, f.name, f.path ?: key, f.folder, f.modified, f.size, key in stars || sameFile(f.name, f.size) in stars) { open(f.uri) }
+            com.chethan616.clearpdf.ui.home.FileRow(key, f.name, f.path ?: key, f.folder, f.modified, f.size, key in stars || sameFile(f.name, f.size) in stars) { openFromList(f.uri, f.name) }
         }
     }
 
@@ -3037,10 +3037,26 @@ class AppViewModel(app: Application, private val saved: SavedStateHandle) : Andr
         pickFiles(FilePickKind.Open)
     }
 
-    /** Open [row] and start [tool] on it. */
+    /** Open [row] and start [tool] on it: a tool needs the viewer, not the floating card. */
     fun openFor(row: com.chethan616.clearpdf.ui.home.FileRow, tool: com.chethan616.clearpdf.ui.home.FileTool) {
         pendingTool = tool
-        row.open()
+        open(Uri.parse(row.key))
+    }
+
+    /**
+     * Opening from the app's own lists goes through Quick Preview while it is on: the document shows
+     * in the floating card over the desk first, and its Expand hands it to the full viewer. With the
+     * setting off (or when the card cannot start) the viewer opens directly.
+     */
+    private fun openFromList(uri: Uri, name: String) {
+        if (quickPreview) {
+            val intent = Intent(application, com.chethan616.clearpdf.preview.QuickPreviewActivity::class.java)
+                .setAction(Intent.ACTION_VIEW)
+                .setDataAndType(uri, DocumentTypes.mimeOf(name))
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            if (runCatching { application.startActivity(intent) }.isSuccess) return
+        }
+        open(uri)
     }
 
     /** A document just opened: start the tool it was opened for, if any. */
