@@ -180,9 +180,8 @@ val DockClearance = 40.dp
  * theme's solid panel), a hint, a clear button, and the keyboard's Search action.
  */
 @Composable
-fun FilesSearchField(query: String, onQuery: (String) -> Unit, clean: Boolean, onSearch: () -> Unit, modifier: Modifier = Modifier) {
+fun FilesSearchField(query: String, onQuery: (String) -> Unit, clean: Boolean, onSearch: () -> Unit, modifier: Modifier = Modifier, hint: String = stringResource(R.string.home_search_your_files)) {
     val c = clear
-    val hint = stringResource(R.string.home_search_your_files)
     Row(
         modifier.padding(horizontal = 16.dp, vertical = 10.dp).fillMaxWidth().height(52.dp)
             .then(if (clean) Modifier.background(c.solidPanel, Capsule) else Modifier.glass(Capsule, blur = 10.dp, dim = glassDim()))

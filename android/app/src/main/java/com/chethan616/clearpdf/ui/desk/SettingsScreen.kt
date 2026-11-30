@@ -31,6 +31,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -61,6 +62,7 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.chethan616.clearpdf.R
@@ -138,90 +140,184 @@ private fun SettingsRoot(vm: AppViewModel, openLicences: () -> Unit, openGlass: 
     val speechLanguage = savedSpeechLanguage?.let { Locale.forLanguageTag(it).getDisplayName(Locale.getDefault()) }
         ?: stringResource(R.string.read_aloud_system_default, Locale.getDefault().getDisplayName(Locale.getDefault()))
     val uri = LocalUriHandler.current
+    var query by rememberSaveable { mutableStateOf("") }
     var leaving by remember { mutableStateOf<String?>(null) }
     var naming by remember { mutableStateOf(false) }
     var authorDialog by remember { mutableStateOf(false) }
     var customizingDock by remember { mutableStateOf(false) }
-    LazyColumn(Modifier.fillMaxSize().screenColumn(), contentPadding = PaddingValues(bottom = 32.dp)) {
-        item { Spacer(Modifier.windowInsetsTopHeight(WindowInsets.statusBars)) }
-        item(key = "title") {
-            Spacer(Modifier.height(14.dp))
-            ScreenHeader(null, stringResource(R.string.home_settings), onBack = { vm.settingsOpen = false })
-        }
+    // back clears the search before it leaves Settings
+    BackHandler(enabled = query.isNotEmpty()) { query = "" }
 
-        // what people change most comes first: how the app looks and feels
-        item(key = "look") { Section(stringResource(R.string.settings_look)) }
-        item(key = "lookpanel") {
-            val custom = stringResource(R.string.settings_custom)
-            val glassName = GlassStyle.Presets.indexOf(GlassSettings.style).let { if (it < 0) custom else glassPresetNames()[it] }
-            val motionName = MotionStyle.Presets.indexOf(MotionSettings.style).let { if (it < 0) custom else motionPresetNames()[it] }
-            Panel {
-                ThemePicker(vm.theme) { vm.setThemeChoice(it) }
-                AppearancePicker(vm.cleanAppearance, vm::updateCleanAppearance)
-                ToggleRow(
-                    LucideIcons.Type, Candy.Mint, stringResource(R.string.settings_toolbar_labels),
-                    stringResource(R.string.settings_toolbar_labels_body), vm.toolbarLabels,
-                ) { vm.updateToolbarLabels(it) }
-                SettingRow(
-                    LucideIcons.LayoutGrid, Candy.Sky, stringResource(R.string.settings_customize_dock),
-                    { customizingDock = true }, chevron = true,
-                )
-                // a Liquid Glass setting: Clean is solid surfaces already
-                if (!vm.cleanAppearance) ToggleRow(
+    val custom = stringResource(R.string.settings_custom)
+    val glassName = GlassStyle.Presets.indexOf(GlassSettings.style).let { if (it < 0) custom else glassPresetNames()[it] }
+    val motionName = MotionStyle.Presets.indexOf(MotionSettings.style).let { if (it < 0) custom else motionPresetNames()[it] }
+
+    val groups = listOf(
+        SettingsGroup(
+            stringResource(R.string.settings_browsing),
+            rows = listOf(
+                SettingsRowSpec(
+                    LucideIcons.PanelsTopLeft, Candy.Sky, stringResource(R.string.settings_quick_preview),
+                    stringResource(R.string.settings_quick_preview_body), "quick preview open files floating card",
+                    checked = vm.quickPreview, onToggle = vm::updateQuickPreview,
+                ),
+                SettingsRowSpec(
+                    LucideIcons.Hash, Candy.Mint, stringResource(R.string.home_search_count),
+                    stringResource(R.string.home_search_count_body), "search count results find",
+                    checked = vm.searchCount, onToggle = vm::updateSearchCount,
+                ),
+                SettingsRowSpec(
+                    LucideIcons.SquareTerminal, Candy.Grape, stringResource(R.string.home_keyboard_shortcuts),
+                    stringResource(R.string.home_keyboard_shortcuts_body), "keyboard shortcuts keys",
+                    checked = vm.keyboardShortcuts, onToggle = vm::updateKeyboardShortcuts,
+                ),
+                SettingsRowSpec(
+                    LucideIcons.Globe, Candy.Sky, stringResource(R.string.settings_language), null, "language locale english",
+                    value = appLanguage, chevron = true, onClick = openAppLanguage,
+                ),
+            ),
+        ),
+        SettingsGroup(
+            stringResource(R.string.settings_reading),
+            rows = listOf(
+                SettingsRowSpec(
+                    LucideIcons.AudioLines, Candy.Grape, stringResource(R.string.settings_read_aloud_language), null,
+                    "read aloud voice speech tts", value = speechLanguage, chevron = true, onClick = openReadAloudLanguage,
+                ),
+                SettingsRowSpec(
+                    LucideIcons.Moon, Candy.Grape, stringResource(R.string.settings_open_in_night_mode),
+                    stringResource(R.string.settings_open_in_night_mode_body), "night mode dark",
+                    checked = nightModeDefault, onToggle = vm::setNightModeDefault,
+                ),
+                SettingsRowSpec(
+                    LucideIcons.Sun, Candy.Tangerine, stringResource(R.string.home_keep_screen_on),
+                    stringResource(R.string.home_keep_screen_on_body), "keep screen on awake",
+                    checked = vm.keepScreenOn, onToggle = vm::updateKeepScreenOn,
+                ),
+                SettingsRowSpec(
+                    LucideIcons.Smartphone, Candy.Sky, stringResource(R.string.home_status_bar_in_documents),
+                    stringResource(R.string.home_status_bar_in_documents_body), "status bar clock",
+                    checked = vm.statusBarInDocuments, onToggle = vm::updateStatusBarInDocuments,
+                ),
+            ),
+        ),
+        SettingsGroup(
+            stringResource(R.string.settings_fill_sign),
+            rows = listOf(
+                SettingsRowSpec(
+                    LucideIcons.UserRound, Candy.Sky, stringResource(R.string.home_author_title), null, "author name fill sign",
+                    value = vm.toolPrefs.author.ifBlank { stringResource(R.string.home_author_hint) },
+                    chevron = true, onClick = { authorDialog = true },
+                ),
+                SettingsRowSpec(
+                    LucideIcons.UserRound, Candy.Tangerine, stringResource(R.string.settings_your_name),
+                    stringResource(R.string.settings_your_name_hint), "your name greeting",
+                    value = vm.ownerName.ifBlank { null }, chevron = true, onClick = { naming = true },
+                ),
+                SettingsRowSpec(
+                    LucideIcons.TextCursorInput, Candy.Tangerine, stringResource(R.string.home_offer_suggestions), null,
+                    "suggestions form fields", checked = vm.formSuggestions, onToggle = vm::updateFormSuggestions,
+                ),
+                SettingsRowSpec(
+                    LucideIcons.BrushCleaning, Candy.Tomato, stringResource(R.string.home_clear_suggestions), null,
+                    "clear suggestions form fields", onClick = { vm.clearFormSuggestions() },
+                ),
+            ),
+        ),
+        SettingsGroup(
+            stringResource(R.string.settings_appearance),
+            rows = listOfNotNull(
+                SettingsRowSpec(
+                    LucideIcons.Sparkles, Candy.Grape, stringResource(R.string.settings_glass_motion), null,
+                    "glass motion blur animation transparency", value = "$glassName · $motionName",
+                    chevron = true, onClick = openGlass,
+                ),
+                SettingsRowSpec(
+                    LucideIcons.Smartphone, Candy.Bubblegum, stringResource(R.string.settings_haptics), null,
+                    "haptics vibration feedback", checked = GlassSettings.haptics,
+                    onToggle = { GlassSettings.updateHaptics(context, it) },
+                ),
+                if (vm.cleanAppearance) null else SettingsRowSpec(
                     LucideIcons.Contrast, Candy.Sky, stringResource(R.string.settings_reduce_transparency),
-                    stringResource(R.string.settings_reduce_transparency_detail), GlassSettings.reduceTransparency,
-                ) { GlassSettings.updateReduceTransparency(context, it) }
-                SettingRow(LucideIcons.Globe, Candy.Sky, stringResource(R.string.settings_language), openAppLanguage, value = appLanguage, chevron = true)
-                SettingRow(LucideIcons.Sparkles, Candy.Grape, stringResource(R.string.settings_glass_motion), openGlass, value = "$glassName · $motionName", chevron = true)
-                ToggleRow(LucideIcons.Smartphone, Candy.Bubblegum, stringResource(R.string.settings_haptics), null, GlassSettings.haptics) { GlassSettings.updateHaptics(context, it) }
-            }
-        }
+                    stringResource(R.string.settings_reduce_transparency_detail), "reduce transparency glass solid",
+                    checked = GlassSettings.reduceTransparency, onToggle = { GlassSettings.updateReduceTransparency(context, it) },
+                ),
+                SettingsRowSpec(
+                    LucideIcons.Type, Candy.Mint, stringResource(R.string.settings_toolbar_labels),
+                    stringResource(R.string.settings_toolbar_labels_body), "toolbar labels words",
+                    checked = vm.toolbarLabels, onToggle = vm::updateToolbarLabels,
+                ),
+                SettingsRowSpec(
+                    LucideIcons.LayoutGrid, Candy.Sky, stringResource(R.string.settings_customize_dock), null,
+                    "customize dock tools order", chevron = true, onClick = { customizingDock = true },
+                ),
+            ),
+            blocks = buildList {
+                add(SettingsBlock("theme light dark auto system night") { ThemePicker(vm.theme) { vm.setThemeChoice(it) } })
+                add(SettingsBlock("app appearance clean glass style surface") { AppearancePicker(vm.cleanAppearance, vm::updateCleanAppearance) })
+                if (!vm.cleanAppearance) add(SettingsBlock("wallpaper aurora liquid gallery picture background") { WallpaperPicker(context) })
+            },
+        ),
+        SettingsGroup(
+            stringResource(R.string.settings_about),
+            rows = listOf(
+                SettingsRowSpec(
+                    LucideIcons.Compass, Candy.Sky, stringResource(R.string.settings_show_welcome), null,
+                    "welcome intro tour again", onClick = { vm.showWelcomeAgain() },
+                ),
+                SettingsRowSpec(
+                    LucideIcons.MessageSquare, Candy.Tomato, stringResource(R.string.home_report_problem), null,
+                    "report problem issue bug feedback", chevron = true, onClick = { leaving = "$CLEARPDF_REPO/issues" },
+                ),
+                SettingsRowSpec(
+                    LucideIcons.CodeXml, Candy.Grape, stringResource(R.string.home_source_code), null,
+                    "source code github repository", chevron = true, onClick = { uri.openUri(CLEARPDF_REPO) },
+                ),
+                SettingsRowSpec(
+                    LucideIcons.ScrollText, Candy.Mint, stringResource(R.string.licences_row), null,
+                    "licences licenses credits open source", chevron = true, onClick = openLicences,
+                ),
+            ),
+            blocks = listOf(SettingsBlock("version credits notice build footer") { AppFooter(vm) }),
+        ),
+    )
 
-        item(key = "personal") { Section(stringResource(R.string.settings_personalization)) }
-        item(key = "personalpanel") {
-            Panel {
-                // the name Today greets (small, above "Good Morning"); empty: none
-                SettingRow(LucideIcons.UserRound, Candy.Tangerine, stringResource(R.string.settings_your_name), { naming = true }, value = vm.ownerName.ifBlank { null }, chevron = true, first = true)
-                if (!clear.clean) WallpaperPicker(context)
-            }
-        }
+    // the search flattens the groups: only matching rows and blocks keep their heading
+    val q = query.trim()
+    fun hit(vararg text: String?) = q.isEmpty() || text.any { it?.contains(q, ignoreCase = true) == true }
+    val visible = groups.mapNotNull { g ->
+        val rows = g.rows.filter { hit(it.title, it.caption, it.value, it.keywords) }
+        val blocks = g.blocks.filter { hit(it.keywords) }
+        if (rows.isEmpty() && blocks.isEmpty()) null else Triple(g, rows, blocks)
+    }
 
-        item(key = "reading") { Section(stringResource(R.string.settings_reading)) }
-        item(key = "readingpanel") {
-            Panel {
-                SettingRow(LucideIcons.AudioLines, Candy.Grape, stringResource(R.string.settings_read_aloud_language), openReadAloudLanguage, value = speechLanguage, chevron = true, first = true)
-                ToggleRow(LucideIcons.Moon, Candy.Grape, stringResource(R.string.settings_open_in_night_mode), stringResource(R.string.settings_open_in_night_mode_body), nightModeDefault) { vm.setNightModeDefault(it) }
-                ToggleRow(LucideIcons.PanelsTopLeft, Candy.Sky, stringResource(R.string.settings_quick_preview), stringResource(R.string.settings_quick_preview_body), vm.quickPreview, first = true) { vm.updateQuickPreview(it) }
-                ToggleRow(LucideIcons.Sun, Candy.Tangerine, stringResource(R.string.home_keep_screen_on), stringResource(R.string.home_keep_screen_on_body), vm.keepScreenOn) { vm.updateKeepScreenOn(it) }
-                ToggleRow(LucideIcons.Smartphone, Candy.Sky, stringResource(R.string.home_status_bar_in_documents), stringResource(R.string.home_status_bar_in_documents_body), vm.statusBarInDocuments) { vm.updateStatusBarInDocuments(it) }
-                ToggleRow(LucideIcons.Hash, Candy.Mint, stringResource(R.string.home_search_count), stringResource(R.string.home_search_count_body), vm.searchCount) { vm.updateSearchCount(it) }
-                ToggleRow(LucideIcons.SquareTerminal, Candy.Grape, stringResource(R.string.home_keyboard_shortcuts), stringResource(R.string.home_keyboard_shortcuts_body), vm.keyboardShortcuts) { vm.updateKeyboardShortcuts(it) }
+    Column(Modifier.fillMaxSize().screenColumn()) {
+        Spacer(Modifier.windowInsetsTopHeight(WindowInsets.statusBars))
+        Spacer(Modifier.height(14.dp))
+        ScreenHeader(null, stringResource(R.string.home_settings), onBack = { vm.settingsOpen = false })
+        FilesSearchField(query, { query = it }, c.clean, onSearch = { }, hint = stringResource(R.string.settings_search))
+        LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(bottom = 32.dp)) {
+            for ((g, rows, blocks) in visible) {
+                item(key = "h-${g.title}") { Section(g.title) }
+                item(key = "p-${g.title}") {
+                    Panel {
+                        blocks.forEach { it.content() }
+                        rows.forEachIndexed { i, r -> SettingsRowItem(r, first = i == 0 && blocks.isEmpty()) }
+                    }
+                }
             }
-        }
-
-        item(key = "forms") { Section(stringResource(R.string.settings_forms)) }
-        item(key = "formspanel") {
-            Panel {
-                SettingRow(
-                    LucideIcons.UserRound, Candy.Sky, stringResource(R.string.home_author_title), { authorDialog = true },
-                    value = vm.toolPrefs.author.ifBlank { stringResource(R.string.home_author_hint) }, chevron = true, first = true,
-                )
-                ToggleRow(LucideIcons.TextCursorInput, Candy.Tangerine, stringResource(R.string.home_offer_suggestions), null, vm.formSuggestions) { vm.updateFormSuggestions(it) }
-                SettingRow(LucideIcons.BrushCleaning, Candy.Tomato, stringResource(R.string.home_clear_suggestions), { vm.clearFormSuggestions() })
+            if (visible.isEmpty()) item(key = "none") {
+                Column(
+                    Modifier.fillMaxWidth().padding(horizontal = 32.dp, vertical = 48.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Text(stringResource(R.string.settings_no_matches), style = ClearType.Title, color = c.ink, textAlign = TextAlign.Center)
+                    Spacer(Modifier.height(6.dp))
+                    Text(stringResource(R.string.settings_no_matches_body), style = ClearType.Body, color = c.inkSoft, textAlign = TextAlign.Center)
+                }
             }
+            item { Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars)) }
         }
-
-        item(key = "about") { Section(stringResource(R.string.settings_about)) }
-        item(key = "aboutpanel") {
-            Panel {
-                SettingRow(LucideIcons.Compass, Candy.Sky, stringResource(R.string.settings_show_welcome), { vm.showWelcomeAgain() }, first = true)
-                SettingRow(LucideIcons.MessageSquare, Candy.Tomato, stringResource(R.string.home_report_problem), { leaving = "$CLEARPDF_REPO/issues" }, chevron = true)
-                SettingRow(LucideIcons.CodeXml, Candy.Grape, stringResource(R.string.home_source_code), { uri.openUri(CLEARPDF_REPO) }, chevron = true)
-                SettingRow(LucideIcons.ScrollText, Candy.Mint, stringResource(R.string.licences_row), openLicences, chevron = true)
-            }
-        }
-        item(key = "credits") { AppFooter(vm) }
-        item { Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars)) }
     }
     if (naming) {
         var name by remember { mutableStateOf(vm.ownerName) }
@@ -250,6 +346,39 @@ private fun SettingsRoot(vm: AppViewModel, openLicences: () -> Unit, openGlass: 
         com.chethan616.clearpdf.ui.PdfSheet(onDismiss = { customizingDock = false }) {
             com.chethan616.clearpdf.ui.viewer.CustomizeDock(vm) { customizingDock = false }
         }
+    }
+}
+
+/** One row of a settings group, described rather than drawn, so the search can filter it. */
+private class SettingsRowSpec(
+    val icon: ImageVector,
+    val accent: Color,
+    val title: String,
+    val caption: String? = null,
+    val keywords: String = "",
+    val value: String? = null,
+    val checked: Boolean? = null,
+    val onClick: (() -> Unit)? = null,
+    val onToggle: ((Boolean) -> Unit)? = null,
+    val chevron: Boolean = false,
+) {
+    // a switch when it holds a boolean, otherwise a row that opens something
+    fun switch(): Boolean = checked != null && onToggle != null
+}
+
+/** A custom block inside a group (the theme desks, the wallpaper), found by [keywords]. */
+private class SettingsBlock(val keywords: String, val content: @Composable () -> Unit)
+
+/** A titled run of settings, the unit the search keeps or drops whole. */
+private class SettingsGroup(val title: String, val rows: List<SettingsRowSpec>, val blocks: List<SettingsBlock> = emptyList())
+
+/** A described row, drawn as a switch or as a row that opens something. */
+@Composable
+private fun SettingsRowItem(r: SettingsRowSpec, first: Boolean) {
+    if (r.switch()) {
+        ToggleRow(r.icon, r.accent, r.title, r.caption, r.checked!!, first) { r.onToggle!!(it) }
+    } else {
+        SettingRow(r.icon, r.accent, r.title, r.onClick ?: { }, value = r.value ?: r.caption, chevron = r.chevron, first = first)
     }
 }
 
@@ -396,9 +525,9 @@ private fun AppFooter(vm: AppViewModel) {
 /** A group's name, small and quiet over its panel (as iOS's grouped settings), "Custom" when tuned by hand. */
 @Composable
 internal fun Section(title: String, custom: Boolean = false) {
-    Row(Modifier.fillMaxWidth().padding(start = 34.dp, end = 34.dp, top = 24.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(title.uppercase(), style = ClearType.Eyebrow, color = clear.inkSoft, modifier = Modifier.weight(1f))
-        if (custom) Text(stringResource(R.string.settings_custom), style = ClearType.Label, color = clear.inkSoft)
+    Row(Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 24.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(title, style = ClearType.Caption, color = clear.inkSoft, modifier = Modifier.weight(1f))
+        if (custom) Text(stringResource(R.string.settings_custom), style = ClearType.Caption, color = clear.inkSoft)
     }
 }
 
@@ -593,18 +722,19 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawThemeDesk(choic
     }
 }
 
-/** A setting's icon: a small solid tile with a white glyph, as grouped settings draw them. */
+/** A setting's icon: a 40dp circle of the surface's ink, with the glyph in the setting's accent. */
 @Composable
 private fun SettingIcon(icon: ImageVector, accent: Color) {
-    Box(Modifier.size(30.dp).clip(RoundedRectangle(8.dp)).background(accent), contentAlignment = Alignment.Center) {
-        Icon(icon, null, tint = Color.White, modifier = Modifier.size(17.dp))
+    val c = clear
+    Box(Modifier.size(40.dp).clip(CircleShape).background(c.ink.copy(alpha = 0.06f)), contentAlignment = Alignment.Center) {
+        Icon(icon, null, tint = accent, modifier = Modifier.size(20.dp))
     }
 }
 
 /** A hairline between rows of a panel, starting where the words do. */
 private fun Modifier.rowDivider(show: Boolean, color: Color): Modifier = if (!show) this else drawBehind {
-    val x = 60.dp.toPx()
-    drawRect(color, androidx.compose.ui.geometry.Offset(x, 0f), androidx.compose.ui.geometry.Size(size.width - x, 0.6.dp.toPx()))
+    val x = 70.dp.toPx()
+    drawRect(color, androidx.compose.ui.geometry.Offset(x, 0f), androidx.compose.ui.geometry.Size(size.width - x, 2.dp.toPx()))
 }
 
 /** A row of a settings panel: icon, name, then a value and a chevron when it opens something. */
@@ -612,7 +742,7 @@ private fun Modifier.rowDivider(show: Boolean, color: Color): Modifier = if (!sh
 internal fun SettingRow(icon: ImageVector, accent: Color, label: String, onClick: () -> Unit, value: String? = null, chevron: Boolean = false, first: Boolean = false) {
     val c = clear
     Row(
-        Modifier.fillMaxWidth().rowDivider(!first, c.ink.copy(alpha = 0.08f)).pressable(onClick).heightIn(min = 52.dp).padding(horizontal = 16.dp, vertical = 8.dp),
+        Modifier.fillMaxWidth().rowDivider(!first, c.ink.copy(alpha = 0.08f)).pressable(onClick).heightIn(min = 56.dp).padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         SettingIcon(icon, accent)
@@ -631,7 +761,7 @@ internal fun SettingRow(icon: ImageVector, accent: Color, label: String, onClick
 internal fun ToggleRow(icon: ImageVector, accent: Color, label: String, body: String?, checked: Boolean, first: Boolean = false, onChange: (Boolean) -> Unit) {
     val c = clear
     Row(
-        Modifier.fillMaxWidth().rowDivider(!first, c.ink.copy(alpha = 0.08f)).pressable({ onChange(!checked) }).heightIn(min = 52.dp).padding(horizontal = 16.dp, vertical = 8.dp),
+        Modifier.fillMaxWidth().rowDivider(!first, c.ink.copy(alpha = 0.08f)).pressable({ onChange(!checked) }).heightIn(min = 56.dp).padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         SettingIcon(icon, accent)

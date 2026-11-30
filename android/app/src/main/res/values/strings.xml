@@ -1408,6 +1408,12 @@
     <string name="settings_reading">Reading</string>
     <string name="settings_forms">Forms</string>
     <string name="settings_about">About</string>
+    <string name="settings_browsing">Browsing</string>
+    <string name="settings_appearance">Appearance</string>
+    <string name="settings_fill_sign">Fill &amp; Sign</string>
+    <string name="settings_search">Search settings</string>
+    <string name="settings_no_matches">No settings found</string>
+    <string name="settings_no_matches_body">Try a shorter word, like theme, night or voice.</string>
     <string name="settings_credits_title">Built with friends</string>
     <string name="settings_credits_body">Artefact is built on open source: storytold\'s PdfCraft, WordCraft, DeckCraft, GridCraft and LightCraft engines, PdfCraft for Android by the ArtCraft Team, and Kyant0\'s liquid glass.</string>
     <string name="licences_row">Built with open source</string>
