@@ -366,11 +366,10 @@ androidComponents {
     }
 }
 
-// reproducible builds: no baseline profile in the APK (its bytes vary from one build to the next);
-// the local `fast` build keeps Compose's, as it isn't published
-tasks.configureEach {
-    if (name.contains("ArtProfile") && !name.contains("Fast")) enabled = false
-}
+// Baseline profiles ship in every build (app/src/main/baseline-prof.txt): ART pre-compiles the
+// paths they name at install, so the first scroll and the first document open are already warm.
+// (Release builds are therefore not byte-for-byte reproducible: the profile's compilation order
+// varies. The lean fork prefers the speed.)
 
 dependencies {
     implementation(libs.androidx.core.ktx)
