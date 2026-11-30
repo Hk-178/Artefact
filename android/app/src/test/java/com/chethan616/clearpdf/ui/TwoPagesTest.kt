@@ -1,6 +1,5 @@
 package com.chethan616.clearpdf.ui
 
-import com.chethan616.clearpdf.ui.notes.parseOutline
 import com.chethan616.clearpdf.ui.viewer.DocLayout
 import com.chethan616.clearpdf.ui.viewer.PageMode
 import com.chethan616.clearpdf.ui.viewer.PageSize
@@ -8,7 +7,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-class TwoPagesAndOutlineTest {
+class TwoPagesTest {
     private val pages = List(5) { PageSize(600f, 800f) }
 
     @Test
@@ -36,20 +35,5 @@ class TwoPagesAndOutlineTest {
         val one = DocLayout(pages, PageMode.Continuous, 1000f, 1600f, gap = 20f, margin = 10f, padTop = 0f, padBottom = 0f)
         assertEquals(980f, one.rects[0].width, 0.5f)
         assertEquals(1, one.nearestPage(500f, one.rects[1].top + 10f))
-    }
-
-    @Test
-    fun anOutlineBecomesATree() {
-        val root = parseOutline("Trip", "# Before\n- Tickets\n  - Train\n  - Hotel\n- Pack\n# There\n1. Museum\n\n**Food**")
-        assertEquals("Trip", root.text)
-        assertEquals(listOf("Before", "There"), root.children.map { it.text })
-        val before = root.children[0]
-        assertEquals(listOf("Tickets", "Pack"), before.children.map { it.text })
-        assertEquals(listOf("Train", "Hotel"), before.children[0].children.map { it.text })
-        assertEquals(listOf("Museum", "Food"), root.children[1].children.map { it.text })
-        // no headings: indentation alone nests
-        val plain = parseOutline("", "Fruit\n  Apples\n  Pears\nBread")
-        assertEquals(listOf("Fruit", "Bread"), plain.children.map { it.text })
-        assertEquals(listOf("Apples", "Pears"), plain.children[0].children.map { it.text })
     }
 }
