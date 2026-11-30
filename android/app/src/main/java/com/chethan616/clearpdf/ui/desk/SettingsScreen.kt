@@ -671,7 +671,6 @@ private fun LicencesPage(onBack: () -> Unit) {
             Credit("DeckCraft", stringResource(R.string.licences_role_slides), "$mitApache · storytold and contributors", "https://github.com/storytold/deckcraft"),
             Credit("GridCraft", stringResource(R.string.licences_role_sheets), "$mitApache · storytold and contributors", "https://github.com/storytold/gridcraft"),
             Credit("LightCraft", stringResource(R.string.licences_role_photos), "$mitApache · storytold and contributors", "https://github.com/storytold/lightcraft"),
-            Credit("Ocrs", stringResource(R.string.licences_role_ocr), "$mitApache · Robert Knight; models CC-BY-SA-4.0", "https://github.com/robertknight/ocrs"),
         )),
         CreditGroup(R.string.licences_interface, listOf(
             Credit("PdfCraft for Android", stringResource(R.string.licences_role_app), "$mitApache · the ArtCraft Team", "https://github.com/artcraft-android/pdfcraft-android"),

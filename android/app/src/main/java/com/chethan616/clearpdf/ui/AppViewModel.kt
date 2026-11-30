@@ -541,15 +541,7 @@ class AppViewModel(app: Application, private val saved: SavedStateHandle) : Andr
         viewModelScope.launch {
             snapshotFlow { doc.search.running }.first { !it }
             if (doc.search.hits.isEmpty() && doc.search.query.isNotEmpty()) {
-                val eng = engine
-                val textless = eng != null && (0 until minOf(doc.pageCount, 5)).all { p ->
-                    runCatching { withContext(eng.commands) { eng.session.glyphCount(doc.id, p.toUInt()) } }.getOrDefault(1u) == 0u
-                }
-                if (textless) {
-                    tell(text(R.string.msg_search_image_only), text(R.string.common_tool_recognize_text)) { recognizeText(doc) }
-                } else {
-                    tell(text(R.string.msg_search_no_matches, doc.search.query))
-                }
+                tell(text(R.string.msg_search_no_matches, doc.search.query))
             }
         }
     }
@@ -1255,37 +1247,6 @@ class AppViewModel(app: Application, private val saved: SavedStateHandle) : Andr
     fun openCrop(doc: OpenDocument) { toolScreen = ToolScreen.Crop(doc) }
     fun startScan() { toolScreen = ToolScreen.Scan }
 
-    /** Recognize text: make scanned pages searchable and selectable. */
-    fun recognizeText(doc: OpenDocument) {
-        val eng = engine ?: return
-        viewModelScope.launch {
-            busy = text(R.string.msg_busy_preparing_ocr)
-            withContext(Dispatchers.IO) { runCatching { eng.prepareOcrModels(getApplication()) } }
-            busy = null
-            val status = runCatching { eng.tool("ocr_status") }.getOrNull()
-            if (status?.optBoolean("available", false) != true) {
-                tell(text(R.string.msg_ocr_not_installed))
-                return@launch
-            }
-            busy = text(R.string.msg_busy_recognizing)
-            try {
-                val r = eng.tool("ocr_recognize", mapOf("doc" to doc.id))
-                refresh(doc)
-                val pages = r.optJSONArray("pages")
-                val n = (0 until (pages?.length() ?: 0)).count { pages?.optJSONObject(it)?.has("skipped") == false }
-                if (n > 0) {
-                    success = SuccessBanner(text(R.string.msg_ocr_done)) { undo(doc) }
-                } else {
-                    tell(text(R.string.msg_ocr_nothing))
-                }
-            } catch (e: MobileException) {
-                tell(e.userMessage)
-            } finally {
-                busy = null
-            }
-        }
-    }
-
     /** A finished job's green banner over the viewer's bar, with Undo. */
     var success by mutableStateOf<SuccessBanner?>(null)
 
@@ -1958,8 +1919,7 @@ class AppViewModel(app: Application, private val saved: SavedStateHandle) : Andr
                 if (doc.controller.tool == com.chethan616.clearpdf.ui.viewer.ViewerTool.Edit) editImage = img
                 return@launch
             }
-            val glyphs = runCatching { withContext(eng.commands) { eng.session.glyphCount(doc.id, at.page.toUInt()) } }.getOrDefault(1u)
-            pageMenu = com.chethan616.clearpdf.ui.viewer.PageMenu(doc, at, screen, pageHasText = glyphs > 0u)
+            pageMenu = com.chethan616.clearpdf.ui.viewer.PageMenu(doc, at, screen)
         }
     }
 
@@ -2706,12 +2666,6 @@ class AppViewModel(app: Application, private val saved: SavedStateHandle) : Andr
                 busy = text(R.string.msg_busy_cleaning_page, i + 1, pages.size)
                 runCatching { eng.tool("page_enhance_camera", mapOf("doc" to id, "page" to i + 1, "corners" to corners, "mode" to filter.mode, "level" to filter.level)) }
             }
-            // the scan's words become text, searchable and selectable, when text recognition is installed
-            withContext(Dispatchers.IO) { runCatching { eng.prepareOcrModels(getApplication()) } }
-            if (runCatching { eng.tool("ocr_status") }.getOrNull()?.optBoolean("available", false) == true) {
-                busy = text(R.string.msg_busy_recognizing)
-                runCatching { eng.tool("ocr_recognize", mapOf("doc" to id)) }
-            }
             // the document's own title is its name (not the first photo's file name)
             val title = scanName.trim().ifEmpty { "Scan " + java.text.SimpleDateFormat("yyyy-MM-dd HH.mm.ss", java.util.Locale.US).format(java.util.Date()) }
             runCatching { eng.tool("doc_set_info", mapOf("doc" to id, "key" to "Title", "value" to title)) }
@@ -3103,7 +3057,6 @@ class AppViewModel(app: Application, private val saved: SavedStateHandle) : Andr
             FileTool.Export -> openExport(doc)
             FileTool.Protect -> openProtect(doc)
             FileTool.Crop -> openCrop(doc)
-            FileTool.Ocr -> recognizeText(doc)
             FileTool.ToText -> exportDocument(doc, "txt")
             FileTool.FindFields -> detectFields(doc)
             FileTool.Unlock -> if (doc.info.encrypted) removePassword(doc) else tell(text(R.string.msg_no_password))

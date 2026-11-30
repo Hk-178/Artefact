@@ -49,7 +49,7 @@ import com.chethan616.clearpdf.ui.pdfColors
 import kotlin.math.roundToInt
 
 /** A long press on an empty part of a page: the menu of what can start there. */
-class PageMenu(val doc: OpenDocument, val at: PagePoint, val screen: Offset, val pageHasText: Boolean)
+class PageMenu(val doc: OpenDocument, val at: PagePoint, val screen: Offset)
 
 /**
  * The reference's page menu: a row of the commenting tools that start at the pressed point
@@ -103,7 +103,6 @@ fun PageMenuView(vm: AppViewModel, menu: PageMenu) {
                 }
                 Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(1.dp).background(menuInk().copy(alpha = 0.12f)))
                 Spacer(Modifier.height(4.dp))
-                if (!menu.pageHasText) MenuRow(LucideIcons.ScanText, stringResource(R.string.common_tool_recognize_text)) { close(); vm.recognizeText(doc) }
                 MenuRow(LucideIcons.Crop, stringResource(R.string.common_tool_crop)) { close(); vm.openCrop(doc) }
                 MenuRow(LucideIcons.FilePenLine, stringResource(R.string.common_tool_edit_pdf)) { close(); vm.enterTool(doc, ViewerTool.Edit) }
                 MenuRow(LucideIcons.ImagePlus, stringResource(R.string.page_menu_add_image)) { close(); vm.addImageAt(doc, menu.at) }

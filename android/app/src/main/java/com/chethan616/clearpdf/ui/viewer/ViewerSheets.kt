@@ -539,7 +539,6 @@ object ToolHues {
     val protect = Color(0xFF8F8CF5)
     val organize = Color(0xFF9FD848)
     val crop = Color(0xFF6E9BF2)
-    val ocr = Color(0xFF5BCB6B)
     val create = Color(0xFFF2615C)
     val text = Color(0xFFF2A93B)
     val scan = Color(0xFF3CC8C2)

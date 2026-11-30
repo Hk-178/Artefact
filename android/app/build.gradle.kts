@@ -244,27 +244,6 @@ abstract class LucideIconsTask : DefaultTask() {
     }
 }
 
-/**
- * The text-recognition models (`cargo xtask models` fetches them into assets/models, listed in
- * ATTRIBUTION.toml), copied into the app's assets when they are there. Without them the app still
- * builds; Recognize text then says it isn't installed.
- */
-abstract class OcrModels : DefaultTask() {
-    @get:Internal abstract val modelsDir: DirectoryProperty
-    @get:OutputDirectory abstract val outputDir: DirectoryProperty
-
-    @TaskAction
-    fun copy() {
-        val out = File(outputDir.get().asFile, "models")
-        out.deleteRecursively()
-        val src = modelsDir.get().asFile
-        val files = src.listFiles { f -> f.isFile }.orEmpty()
-        if (files.none { it.extension == "rten" }) return
-        out.mkdirs()
-        for (f in files) f.copyTo(File(out, f.name), overwrite = true)
-    }
-}
-
 android {
     namespace = "com.chethan616.clearpdf"
     compileSdk = 37
@@ -381,11 +360,6 @@ androidComponents {
             iconsDir.set(File(assetsDir, "icons"))
         }
         variant.sources.java?.addGeneratedSourceDirectory(icons, LucideIconsTask::outputDir)
-        val models = tasks.register<OcrModels>("ocrModels$name") {
-            modelsDir.set(File(assetsDir, "models"))
-            outputs.upToDateWhen { false }
-        }
-        variant.sources.assets?.addGeneratedSourceDirectory(models, OcrModels::outputDir)
         variant.sources.jniLibs?.addGeneratedSourceDirectory(cargoBuild, CargoNdkBuild::outputDir)
         variant.sources.java?.addGeneratedSourceDirectory(bindgen, UniffiBindgen::outputDir)
         variant.sources.assets?.addGeneratedSourceDirectory(licences, EngineAssets::outputDir)

@@ -44,25 +44,6 @@ class Engine private constructor(val session: MobileSession) {
 
     fun trimMemory() = session.releaseMemory()
 
-    /**
-     * Unpack the text-recognition models shipped in the app's assets (once) and point the engine
-     * at them. Returns false when this build has no models. Blocking: call off the main thread.
-     */
-    fun prepareOcrModels(context: android.content.Context): Boolean {
-        val names = runCatching { context.assets.list("models")?.toList() }.getOrNull().orEmpty()
-        if (names.none { it.endsWith(".rten") }) return false
-        val dir = java.io.File(context.filesDir, "models").apply { mkdirs() }
-        for (name in names) {
-            val target = java.io.File(dir, name)
-            if (target.isFile && target.length() > 0) continue
-            val tmp = java.io.File(dir, "$name.part")
-            context.assets.open("models/$name").use { input -> tmp.outputStream().use { input.copyTo(it) } }
-            tmp.renameTo(target)
-        }
-        android.system.Os.setenv("PDFCRAFT_MODELS", dir.absolutePath, true)
-        return true
-    }
-
     companion object {
         fun open(): Engine {
             initLogging()
