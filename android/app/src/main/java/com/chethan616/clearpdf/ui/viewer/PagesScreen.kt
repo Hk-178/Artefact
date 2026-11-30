@@ -337,8 +337,8 @@ fun PagesScreen(vm: AppViewModel, doc: OpenDocument, onClose: () -> Unit) {
                     val pages = picked.toList()
                     vm.ask(ConfirmRequest(
                         title = pagesQuestion(R.string.confirm_delete_page, R.plurals.confirm_delete_pages, pages.size),
-                        confirm = stringResource(R.string.common_delete),
-                        dismiss = stringResource(R.string.common_cancel),
+                        confirm = text(R.string.common_delete),
+                        dismiss = text(R.string.common_cancel),
                         destructive = true,
                         icon = LucideIcons.Trash2,
                     )) {
@@ -364,25 +364,25 @@ fun PagesScreen(vm: AppViewModel, doc: OpenDocument, onClose: () -> Unit) {
                 OrganizeItem(LucideIcons.RotateCcw, stringResource(R.string.pages_rotate_left), enabled) {
                     vm.ask(ConfirmRequest(
                         title = pagesQuestion(R.string.confirm_rotate_page, R.plurals.confirm_rotate_pages, picked.size),
-                        confirm = stringResource(R.string.common_rotate),
-                        dismiss = stringResource(R.string.common_cancel),
+                        confirm = text(R.string.common_rotate),
+                        dismiss = text(R.string.common_cancel),
                         icon = LucideIcons.RotateCcw,
                     )) { vm.runTool(doc, "page_rotate", mapOf("pages" to picked.map { it + 1 }, "degrees" to -90)) }
                 }
                 OrganizeItem(LucideIcons.RotateCw, stringResource(R.string.pages_rotate_right), enabled) {
                     vm.ask(ConfirmRequest(
                         title = pagesQuestion(R.string.confirm_rotate_page, R.plurals.confirm_rotate_pages, picked.size),
-                        confirm = stringResource(R.string.common_rotate),
-                        dismiss = stringResource(R.string.common_cancel),
+                        confirm = text(R.string.common_rotate),
+                        dismiss = text(R.string.common_cancel),
                         icon = LucideIcons.RotateCw,
                     )) { vm.runTool(doc, "page_rotate", mapOf("pages" to picked.map { it + 1 }, "degrees" to 90)) }
                 }
             } else {
-                OrganizeItem(LucideIcons.FilePenLine, stringResource(R.string.common_tool_edit_pdf), true, stringResource(R.string.pages_edit)) {
+                OrganizeItem(LucideIcons.FilePenLine, stringResource(R.string.common_tool_edit_pdf), true) {
                     close()
                     vm.enterTool(doc, ViewerTool.Edit)
                 }
-                OrganizeItem(LucideIcons.Crop, stringResource(R.string.common_tool_crop), true, stringResource(R.string.toolbar_label_crop)) {
+                OrganizeItem(LucideIcons.Crop, stringResource(R.string.common_tool_crop), true) {
                     close()
                     vm.runQuickTool(doc, QuickTool.Crop)
                 }
@@ -434,27 +434,13 @@ fun PagesScreen(vm: AppViewModel, doc: OpenDocument, onClose: () -> Unit) {
 private fun LazyGridItemInfo.contains(position: Offset): Boolean =
     position.x >= offset.x && position.x <= offset.x + size.width && position.y >= offset.y && position.y <= offset.y + size.height
 
-/**
- * An action of the pages' glass bar: its glyph in the glass's ink, over its one-word name while the
- * bars are labelled (Settings ▸ Toolbar labels), faint while it can't be used. It always names
- * itself to TalkBack in full ([label]); [short] is only what fits under the glyph.
- */
+/** An action of the pages' glass bar: its glyph in the glass's ink (it names itself to TalkBack), faint while it can't be used. */
 @Composable
-private fun androidx.compose.foundation.layout.RowScope.OrganizeItem(icon: ImageVector, label: String, enabled: Boolean, short: String = label, onClick: () -> Unit) {
-    val named = LocalToolbarLabels.current
-    val ink = com.chethan616.clearpdf.ui.theme.clear.ink
-    Column(
+private fun androidx.compose.foundation.layout.RowScope.OrganizeItem(icon: ImageVector, label: String, enabled: Boolean, onClick: () -> Unit) {
+    Box(
         Modifier.weight(1f).fillMaxHeight().pressable(onClick, enabled = enabled, pressedScale = 0.86f).semantics { contentDescription = label },
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
+        contentAlignment = Alignment.Center,
     ) {
-        com.chethan616.clearpdf.ui.glass.GlassIcon(icon, null, Modifier.size(if (named) 22.dp else 24.dp).graphicsLayer { alpha = if (enabled) 1f else 0.35f })
-        // the action's name under its glyph: five glyphs are told apart without trying each
-        if (named) Text(
-            short,
-            style = com.chethan616.clearpdf.ui.theme.ClearType.Caption.copy(fontSize = 10.sp, lineHeight = 12.sp),
-            color = if (enabled) ink else ink.copy(alpha = 0.38f),
-            maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis,
-        )
+        com.chethan616.clearpdf.ui.glass.GlassIcon(icon, null, Modifier.size(24.dp).graphicsLayer { alpha = if (enabled) 1f else 0.35f })
     }
 }

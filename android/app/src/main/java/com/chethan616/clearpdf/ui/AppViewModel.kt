@@ -298,16 +298,26 @@ class AppViewModel(app: Application, private val saved: SavedStateHandle) : Andr
     var confirmRequest by mutableStateOf<ConfirmRequest?>(null)
         private set
 
-    /** Ask [request] before doing it. One question at a time; a second waits its turn rather than stacking a dialog. */
-    fun ask(request: ConfirmRequest) {
-        if (confirmRequest == null) confirmRequest = request
+    /** What yes does, kept beside the question it answers. */
+    private var confirmAction: (() -> Unit)? = null
+
+    /**
+     * Ask [request] before doing [onYes]. One question at a time: a second asked while one is open is
+     * dropped rather than stacking a dialog over it.
+     */
+    fun ask(request: ConfirmRequest, onYes: () -> Unit) {
+        if (confirmRequest != null) return
+        confirmRequest = request
+        confirmAction = onYes
     }
 
     /** The question's answer: yes runs its action, once the dialog has closed. */
     fun answerConfirm(yes: Boolean) {
-        val request = confirmRequest ?: return
+        confirmRequest ?: return
+        val action = confirmAction
         confirmRequest = null
-        if (yes) request.action()
+        confirmAction = null
+        if (yes) action?.invoke()
     }
 
     /** Leave the viewer: changes are saved first, as the reference does (no prompt). */
@@ -475,8 +485,10 @@ class AppViewModel(app: Application, private val saved: SavedStateHandle) : Andr
         doc: OpenDocument,
         name: String,
         args: Map<String, Any?> = emptyMap(),
-        onDone: (JSONObject) -> Unit = {},
+        // called instead of onDone when the engine refuses, so a grid that has already moved its
+        // pages can put them back
         onError: () -> Unit = {},
+        onDone: (JSONObject) -> Unit = {},
     ) {
         val eng = engine ?: return
         viewModelScope.launch {

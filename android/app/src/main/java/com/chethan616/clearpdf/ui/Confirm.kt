@@ -22,6 +22,4 @@ data class ConfirmRequest(
     val destructive: Boolean = false,
     val icon: ImageVector? = null,
     val accent: Color = Candy.Sky,
-    /** Run once the dialog has closed, and only on yes. */
-    val action: () -> Unit,
 )
