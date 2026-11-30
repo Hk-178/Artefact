@@ -210,21 +210,26 @@ private fun HomeList(
     modifier: Modifier = Modifier,
 ) {
     val nothing = query.isBlank() && recents.isEmpty() && starred.isEmpty() && local.isEmpty() && vm.hasFileAccess
+    // a LazyColumn's builder is not a composable, so the words its sections need are read first
+    val resultsTitle = pluralStringResource(R.plurals.home_search_results, results.size, results.size)
+    val recentTitle = stringResource(R.string.home_list_recent)
+    val starredTitle = stringResource(R.string.home_list_starred)
+    val onDeviceTitle = stringResource(R.string.home_on_this_device)
     Box(modifier.fillMaxSize()) {
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 112.dp)) {
         when {
             query.isNotBlank() -> {
                 if (results.isEmpty()) item(key = "noresults") {
                     NoMatches()
-                } else fileSection(vm, "results", pluralStringResource(R.plurals.home_search_results, results.size, results.size), results, recent = false)
+                } else fileSection(vm, "results", resultsTitle, results, recent = false)
             }
             !wide || section == 0 -> {
-                fileSection(vm, "recent", stringResource(R.string.home_list_recent), recents, recent = true)
+                fileSection(vm, "recent", recentTitle, recents, recent = true)
             }
             else -> Unit
         }
         if (query.isBlank() && (!wide || section == 1)) {
-            fileSection(vm, "starred", stringResource(R.string.home_list_starred), starred, recent = true)
+            fileSection(vm, "starred", starredTitle, starred, recent = true)
         }
         if (query.isBlank() && (!wide || section == 2)) {
             if (folder != null) item(key = "foldchips") {
@@ -252,7 +257,7 @@ private fun HomeList(
             } else {
                 val groups = local.groupBy { it.location }
                 for ((location, list) in groups) {
-                    fileSection(vm, "device-$location", location.ifEmpty { stringResource(R.string.home_on_this_device) }, list, recent = false)
+                    fileSection(vm, "device-$location", location.ifEmpty { onDeviceTitle }, list, recent = false)
                 }
             }
         }
