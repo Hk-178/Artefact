@@ -68,7 +68,28 @@ jobs:
           cargo install cargo-ndk --version 4.1.2 --locked
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;29.0.14206865" >/dev/null
 
-      # one ABI is enough to prove the app builds; the unit tests run on the JVM
+      # one ABI is enough to prove the app builds, and the arm64 one installs on a phone; the unit
+      # tests run on the JVM
       - name: Build and unit-test
         working-directory: android
         run: gradle assembleDebug testDebugUnitTest -Partefact.abis=arm64-v8a --no-daemon --no-configuration-cache
+
+      # Artefact is offline: the built app must ask for no network access, nor for the storage and
+      # phone-state permissions a library's manifest can drag in unasked, exactly as ci.yml checks
+      - name: The app stays offline
+        run: |
+          aapt2="$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -n 1)aapt2"
+          perms="$("$aapt2" dump permissions android/app/build/outputs/apk/debug/*.apk)"
+          echo "$perms"
+          if grep -E "INTERNET|NETWORK_STATE|WIFI_STATE|READ_PHONE_STATE|EXTERNAL_STORAGE" <<<"$perms"; then
+            echo "::error::The app asks for a permission it must not have (see above)"
+            exit 1
+          fi
+
+      # the APK itself, to install and try on a phone: Artifacts under the run
+      - uses: actions/upload-artifact@v7
+        with:
+          name: debug-apk
+          path: android/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 7
