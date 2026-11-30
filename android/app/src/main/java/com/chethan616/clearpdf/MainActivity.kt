@@ -153,8 +153,10 @@ class MainActivity : ComponentActivity() {
         }
         lifecycleScope.launch { for (d in vm.imagePicks) launchSafely { pickImage.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) } }
         lifecycleScope.launch { for (u in vm.photoPicks) launchSafely { pickPhotos.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) } }
-        // the folder picker opens at Documents, where PDFs usually are (Download itself can't be chosen)
-        val documents = android.provider.DocumentsContract.buildDocumentUri("com.android.externalstorage.documents", "primary:Documents")
+        // the folder picker opens at Documents, where PDFs usually are (Download itself can't be chosen).
+        // A tree URI, not a document URI: the picker hands back a tree, and only a tree is a folder
+        // the app can keep listing after a restart.
+        val documents = android.provider.DocumentsContract.buildTreeDocumentUri("com.android.externalstorage.documents", "primary:Documents")
         lifecycleScope.launch { for (u in vm.accessRequests) launchSafely { pickFolder.launch(documents) } }
         lifecycleScope.launch {
             for (u in vm.micRequests) {

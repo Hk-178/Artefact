@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -27,7 +28,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -62,6 +62,7 @@ import com.chethan616.clearpdf.ui.glass.GlassIcon
 import com.chethan616.clearpdf.ui.glass.GlassListPanel
 import com.chethan616.clearpdf.ui.glass.GlassMenu
 import com.chethan616.clearpdf.ui.glass.GlassMenuItem
+import com.chethan616.clearpdf.ui.glass.GlassPanel
 import com.chethan616.clearpdf.ui.glass.GlassPill
 import com.chethan616.clearpdf.ui.glass.RoundedRectangle
 import com.chethan616.clearpdf.ui.glass.pressable
@@ -70,7 +71,6 @@ import com.chethan616.clearpdf.ui.home.HomeTab
 import com.chethan616.clearpdf.ui.theme.Candy
 import com.chethan616.clearpdf.ui.theme.ClearType
 import com.chethan616.clearpdf.ui.theme.clear
-import androidx.compose.ui.unit.sp
 
 /** A tablet (or an unfolded phone) gets the sidebar; a phone keeps one column. */
 private const val WideHome = 840
@@ -78,17 +78,22 @@ private const val WideHome = 840
 /** At most this many rows share one glass panel, so a long folder isn't one giant item. */
 private const val HomePanelRows = 20
 
+/** The home bar's three places. Folders is where a folder the user added always lists. */
+private const val TabRecent = 0
+private const val TabFolders = 1
+private const val TabStarred = 2
+
 /**
  * Documents: the lean fork's home. A large title, the search field, then the file lists — Recent,
- * Starred and everything on this device — as files, not cards. Wide screens get a sidebar of the
- * same places and folders. The bottom pill opens the system picker.
+ * Folders and Starred — as files, not cards, chosen with the bar at the bottom (or the wide screen's
+ * sidebar, which lists the folders themselves). The bottom pill opens the system picker.
  */
 @Composable
 fun HomeScreen(vm: AppViewModel, onBrowse: () -> Unit) {
     val clean = vm.cleanAppearance
     var query by rememberSaveable { mutableStateOf("") }
-    // 0 Recent, 1 Starred, 2 On this device (the sidebar's places)
-    var section by rememberSaveable { mutableIntStateOf(0) }
+    // the bar's three places; a folder added from the picker lists under Folders, never "gone"
+    var tab by rememberSaveable { mutableIntStateOf(TabRecent) }
     var folder by rememberSaveable { mutableStateOf<String?>(null) }
     var menuAnchor by remember { mutableStateOf<Rect?>(null) }
     var menuOpen by remember { mutableStateOf(false) }
@@ -97,14 +102,16 @@ fun HomeScreen(vm: AppViewModel, onBrowse: () -> Unit) {
     BackHandler(enabled = query.isNotEmpty()) { query = "" }
 
     // the old desk's cards used to ask for a list; the home honours the same requests
-    LaunchedEffect(vm.filesShowRecent) { if (vm.filesShowRecent) { section = 0; folder = null; vm.filesShowRecent = false } }
-    LaunchedEffect(vm.filesShowStarred) { if (vm.filesShowStarred) { section = 1; folder = null; vm.filesShowStarred = false } }
+    LaunchedEffect(vm.filesShowRecent) { if (vm.filesShowRecent) { tab = TabRecent; folder = null; vm.filesShowRecent = false } }
+    LaunchedEffect(vm.filesShowStarred) { if (vm.filesShowStarred) { tab = TabStarred; folder = null; vm.filesShowStarred = false } }
     LaunchedEffect(vm.filesShowLocal) {
         if (vm.filesShowLocal) {
-            section = 2; folder = null; vm.filesShowLocal = false
+            tab = TabFolders; folder = null; vm.filesShowLocal = false
             vm.scanLocal()
         }
     }
+    // the Folders place looks at the phone each time it's opened
+    LaunchedEffect(tab) { if (tab == TabFolders) vm.scanLocal() }
 
     val recents = vm.recentRows()
     val starred = vm.starredRows()
@@ -112,22 +119,30 @@ fun HomeScreen(vm: AppViewModel, onBrowse: () -> Unit) {
     val results = if (query.isBlank()) emptyList() else vm.searchFiles(query)
         .sortedWith(compareBy<FileRow> { !it.name.lowercase().startsWith(query.trim().lowercase()) }.thenByDescending { it.date })
     val allCount = (recents + local).distinctBy { it.key }.size
+    // Folders lists the folders the user added, with the files found in them. An added folder stays
+    // listed (with a count of 0) while a scan finds nothing, so choosing one never makes it vanish.
+    val added = vm.localFolders()
+    val byLocation = local.groupBy { it.location }
+    val folderSections = added.map { (_, name) -> name to (byLocation[name] ?: emptyList()) }
+    val addedNames = added.map { it.second }.toSet()
+    val otherGroups = byLocation.filterKeys { it !in addedNames }
 
     Box(Modifier.fillMaxSize()) {
         if (wide) {
             Row(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))) {
                 HomeSidebar(
-                    recents = recents.size, starred = starred.size, local = local,
-                    section = section, folder = folder,
-                    onSelect = { s, f -> if (s < 0) vm.requestFileAccess() else { section = s; folder = f; query = "" } },
+                    recents = recents.size, starred = starred.size, folders = folderSections, others = otherGroups,
+                    tab = tab, folder = folder,
+                    onSelect = { s, f -> if (s < 0) vm.requestFileAccess() else { tab = s; folder = f; query = "" } },
                 )
                 Box(Modifier.weight(1f).fillMaxHeight()) {
                     Column(Modifier.fillMaxSize().screenColumn()) {
                         HomeHeader(vm, allCount, clean) { at -> menuAnchor = at; menuOpen = true }
                         FilesSearchField(query, { query = it }, clean, onSearch = {})
                         HomeList(
-                            vm = vm, query = query, results = results, recents = recents, starred = starred, local = local,
-                            section = section, folder = folder, wide = true, onBrowse = onBrowse, onFolder = { folder = it },
+                            vm = vm, query = query, results = results, recents = recents, starred = starred,
+                            folders = folderSections, others = otherGroups,
+                            tab = tab, folder = folder, wide = true, onAddFolder = { vm.requestFileAccess() }, onFolder = { folder = it },
                             modifier = Modifier.weight(1f),
                         )
                     }
@@ -138,13 +153,18 @@ fun HomeScreen(vm: AppViewModel, onBrowse: () -> Unit) {
                 HomeHeader(vm, allCount, clean) { at -> menuAnchor = at; menuOpen = true }
                 FilesSearchField(query, { query = it }, clean, onSearch = {})
                 HomeList(
-                    vm = vm, query = query, results = results, recents = recents, starred = starred, local = local,
-                    section = section, folder = folder, wide = false, onBrowse = onBrowse, onFolder = { folder = it },
+                    vm = vm, query = query, results = results, recents = recents, starred = starred,
+                    folders = folderSections, others = otherGroups,
+                    tab = tab, folder = folder, wide = false, onAddFolder = { vm.requestFileAccess() }, onFolder = { folder = it },
                     modifier = Modifier.weight(1f),
                 )
             }
         }
-        OpenPill(onBrowse, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 24.dp))
+        // the bar the home is browsed with: Recent, Folders, Starred — and the picker floating above it
+        if (!wide) {
+            HomeNavBar(tab, clean, { tab = it; folder = null }, Modifier.align(Alignment.BottomCenter))
+        }
+        OpenPill(onBrowse, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = if (wide) 24.dp else 104.dp))
     }
 
     if (menuOpen) {
@@ -201,75 +221,163 @@ private fun HomeList(
     results: List<FileRow>,
     recents: List<FileRow>,
     starred: List<FileRow>,
-    local: List<FileRow>,
-    section: Int,
+    folders: List<Pair<String, List<FileRow>>>,
+    others: Map<String, List<FileRow>>,
+    tab: Int,
     folder: String?,
     wide: Boolean,
-    onBrowse: () -> Unit,
+    onAddFolder: () -> Unit,
     onFolder: (String?) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val nothing = query.isBlank() && recents.isEmpty() && starred.isEmpty() && local.isEmpty() && vm.hasFileAccess
     // a LazyColumn's builder is not a composable, so the words its sections need are read first
     val resultsTitle = pluralStringResource(R.plurals.home_search_results, results.size, results.size)
     val recentTitle = stringResource(R.string.home_list_recent)
     val starredTitle = stringResource(R.string.home_list_starred)
     val onDeviceTitle = stringResource(R.string.home_on_this_device)
+    val noDocuments = stringResource(R.string.home_no_documents)
+    val noDocumentsBody = stringResource(R.string.home_no_documents_body)
+    val noStarred = stringResource(R.string.files_starred_empty_title)
+    val noStarredBody = stringResource(R.string.files_starred_empty_body)
+    val noFiles = stringResource(R.string.home_no_pdfs_title)
+    val noFilesBody = stringResource(R.string.home_no_pdfs_body)
+    val addFolder = stringResource(R.string.home_add_folder)
     Box(modifier.fillMaxSize()) {
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 112.dp)) {
-        when {
-            query.isNotBlank() -> {
+        LazyColumn(
+            Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(bottom = if (wide) 112.dp else 208.dp),
+        ) {
+            if (query.isNotBlank()) {
                 if (results.isEmpty()) item(key = "noresults") {
                     NoMatches()
                 } else fileSection(vm, "results", resultsTitle, results, recent = false)
-            }
-            !wide || section == 0 -> {
-                fileSection(vm, "recent", recentTitle, recents, recent = true)
-            }
-            else -> Unit
-        }
-        if (query.isBlank() && (!wide || section == 1)) {
-            fileSection(vm, "starred", starredTitle, starred, recent = true)
-        }
-        if (query.isBlank() && (!wide || section == 2)) {
-            if (folder != null) item(key = "foldchips") {
-                LazyRow(
-                    Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    item { DeskChip(stringResource(R.string.home_all_folders), false) { onFolder(null) } }
-                    item { DeskChip(folder, true) {} }
+            } else when (tab) {
+                TabRecent -> if (recents.isEmpty()) item(key = "emptyrecent") {
+                    EmptyNote(noDocuments, noDocumentsBody, addFolder, onAddFolder)
+                } else fileSection(vm, "recent", recentTitle, recents, recent = true)
+
+                TabStarred -> if (starred.isEmpty()) item(key = "emptystarred") {
+                    EmptyNote(noStarred, noStarredBody, null, null)
+                } else fileSection(vm, "starred", starredTitle, starred, recent = true)
+
+                else -> {
+                    item(key = "addfolder") { AddFolderRow(onAddFolder) }
+                    if (folder != null) item(key = "foldchips") {
+                        LazyRow(
+                            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            item { DeskChip(stringResource(R.string.home_all_folders), false) { onFolder(null) } }
+                            item { DeskChip(folder, true) {} }
+                        }
+                    }
+                    when {
+                        folder != null -> fileSection(
+                            vm, "folder-$folder", folder,
+                            folders.firstOrNull { it.first == folder }?.second ?: emptyList(),
+                            recent = false, always = true,
+                        )
+                        folders.isEmpty() && others.isEmpty() -> {
+                            if (!vm.hasFileAccess) item(key = "noaccess") { NoAccess(vm) }
+                            else item(key = "nofiles") { EmptyNote(noFiles, noFilesBody, addFolder, onAddFolder) }
+                        }
+                        else -> {
+                            for ((name, list) in folders) fileSection(vm, "folder-$name", name, list, recent = false, always = true)
+                            for ((location, list) in others) {
+                                fileSection(vm, "device-$location", location.ifEmpty { onDeviceTitle }, list, recent = false)
+                            }
+                        }
+                    }
                 }
             }
-            if (!vm.hasFileAccess && local.isEmpty()) {
-                item(key = "noaccess") { NoAccess(vm) }
-            } else if (local.isEmpty()) {
-                // when nothing exists anywhere, EmptyDocuments below speaks for the whole screen
-                if (!nothing) item(key = "nofiles") {
-                    EmptyNote(
-                        stringResource(R.string.home_no_pdfs_title), stringResource(R.string.home_no_pdfs_body),
-                        stringResource(R.string.home_add_folder),
-                    ) { vm.requestFileAccess() }
-                }
-            } else if (folder != null) {
-                val list = local.filter { it.location == folder }
-                fileSection(vm, "device-$folder", folder, list, recent = false)
-            } else {
-                val groups = local.groupBy { it.location }
-                for ((location, list) in groups) {
-                    fileSection(vm, "device-$location", location.ifEmpty { onDeviceTitle }, list, recent = false)
-                }
-            }
+            item(key = "nav") { Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars)) }
         }
-        item(key = "nav") { Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars)) }
     }
-    if (nothing) EmptyDocuments(onBrowse)
+}
+
+/** The bar at the bottom of the home: the three places, glass on the liquid theme and paper on clean. */
+@Composable
+private fun HomeNavBar(tab: Int, clean: Boolean, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
+    val c = clear
+    val recent = stringResource(R.string.home_list_recent)
+    val folders = stringResource(R.string.home_folders)
+    val starred = stringResource(R.string.home_list_starred)
+    val bar: @Composable ColumnScope.() -> Unit = {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp),
+            horizontalArrangement = Arrangement.SpaceEvenly,
+        ) {
+            NavItem(LucideIcons.RotateCcw, recent, tab == TabRecent, clean, Modifier.weight(1f)) { onSelect(TabRecent) }
+            NavItem(LucideIcons.FolderOpen, folders, tab == TabFolders, clean, Modifier.weight(1f)) { onSelect(TabFolders) }
+            NavItem(LucideIcons.Star, starred, tab == TabStarred, clean, Modifier.weight(1f)) { onSelect(TabStarred) }
+        }
+    }
+    Box(modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp)) {
+        if (clean) {
+            Column(Modifier.fillMaxWidth().clip(RoundedRectangle(26.dp)).background(c.glass), content = bar)
+        } else {
+            GlassPanel(Modifier.fillMaxWidth(), shape = RoundedRectangle(26.dp), content = bar)
+        }
+    }
+}
+
+/** One place on the home bar: its glyph in a small pill when it's the one shown, its name under it. */
+@Composable
+private fun NavItem(
+    icon: ImageVector,
+    label: String,
+    selected: Boolean,
+    clean: Boolean,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
+    val c = clear
+    val ink = if (selected) c.ink else c.inkSoft
+    val wash = when {
+        !selected -> Color.Transparent
+        clean -> c.ink.copy(alpha = 0.10f)
+        else -> Candy.Sky.copy(alpha = 0.30f)
+    }
+    Column(
+        modifier.clip(RoundedRectangle(18.dp)).pressable(onClick).padding(vertical = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Box(
+            Modifier.size(width = 44.dp, height = 26.dp).clip(RoundedRectangle(13.dp)).background(wash),
+            contentAlignment = Alignment.Center,
+        ) { Icon(icon, null, tint = ink, modifier = Modifier.size(20.dp)) }
+        Spacer(Modifier.height(2.dp))
+        Text(label, style = ClearType.Caption, color = ink, maxLines = 1)
+    }
+}
+
+/** The row Folders leads with: choosing a folder on the phone (the one action a fresh home needs). */
+@Composable
+private fun AddFolderRow(onAdd: () -> Unit) {
+    val c = clear
+    GlassListPanel(Modifier.padding(horizontal = 16.dp, vertical = 4.dp).fillMaxWidth()) {
+        Row(
+            Modifier.fillMaxWidth().pressable(onAdd).padding(horizontal = 16.dp, vertical = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            Icon(LucideIcons.FolderPlus, null, tint = c.ink, modifier = Modifier.size(22.dp))
+            Text(stringResource(R.string.home_add_folder), style = ClearType.BodyStrong, color = c.ink, modifier = Modifier.weight(1f))
+            Icon(LucideIcons.ChevronRight, null, tint = c.inkSoft, modifier = Modifier.size(18.dp))
+        }
     }
 }
 
 /** A titled run of files, in panels of at most [HomePanelRows], with a hairline between rows. */
-private fun LazyListScope.fileSection(vm: AppViewModel, key: String, title: String, rows: List<FileRow>, recent: Boolean) {
-    if (rows.isEmpty()) return
+private fun LazyListScope.fileSection(
+    vm: AppViewModel,
+    key: String,
+    title: String,
+    rows: List<FileRow>,
+    recent: Boolean,
+    always: Boolean = false,
+) {
+    if (rows.isEmpty() && !always) return
     item(key = "t-$key") { SectionTitle(title, rows.size) }
     rows.chunked(HomePanelRows).forEachIndexed { i, chunk ->
         item(key = "p-$key-$i") {
@@ -329,47 +437,30 @@ private fun NoAccess(vm: AppViewModel) {
     ) { vm.requestFileAccess() }
 }
 
-/** Nothing at all: a glass circle with a plus, and the way in. */
-@Composable
-private fun EmptyDocuments(onBrowse: () -> Unit) {
+/** The wide screen's places and folders, on the left. */@Composable
+private fun HomeSidebar(
+    recents: Int,
+    starred: Int,
+    folders: List<Pair<String, List<FileRow>>>,
+    others: Map<String, List<FileRow>>,
+    tab: Int,
+    folder: String?,
+    onSelect: (Int, String?) -> Unit,
+) {
     val c = clear
-    Column(
-        Modifier.fillMaxSize().padding(horizontal = 32.dp).padding(bottom = 96.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
-    ) {
-        Box(Modifier.size(72.dp).clip(CircleShape).background(c.ink.copy(alpha = 0.06f)), contentAlignment = Alignment.Center) {
-            Icon(LucideIcons.FilePlus, null, tint = c.inkSoft, modifier = Modifier.size(32.dp))
-        }
-        Spacer(Modifier.height(24.dp))
-        Text(stringResource(R.string.home_no_documents), style = ClearType.Headline, color = c.ink, textAlign = TextAlign.Center)
-        Spacer(Modifier.height(8.dp))
-        Text(stringResource(R.string.home_no_documents_body), style = ClearType.Body, color = c.inkSoft, textAlign = TextAlign.Center)
-        Spacer(Modifier.height(24.dp))
-        GlassPill(onClick = onBrowse, tint = Candy.Tomato, height = 52.dp) {
-            Text(stringResource(R.string.home_open_document), style = ClearType.BodyStrong, color = Color.White, fontSize = 16.sp)
-        }
-    }
-}
-
-/** The wide screen's places and folders, on the left. */
-@Composable
-private fun HomeSidebar(recents: Int, starred: Int, local: List<FileRow>, section: Int, folder: String?, onSelect: (Int, String?) -> Unit) {
-    val c = clear
-    val folders = local.groupBy { it.location }
+    val onDevice = folders.sumOf { it.second.size } + others.values.sumOf { it.size }
     Column(Modifier.width(240.dp).fillMaxHeight().padding(horizontal = 12.dp, vertical = 16.dp)) {
         Spacer(Modifier.height(8.dp))
-        SidebarItem(LucideIcons.RotateCcw, stringResource(R.string.home_list_recent), recents, section == 0 && folder == null, Candy.Tomato) { onSelect(0, null) }
-        SidebarItem(LucideIcons.Star, stringResource(R.string.home_list_starred), starred, section == 1 && folder == null, Candy.Tangerine) { onSelect(1, null) }
-        SidebarItem(LucideIcons.Smartphone, stringResource(R.string.home_list_on_device), local.size, section == 2 && folder == null, Candy.Sky) { onSelect(2, null) }
+        SidebarItem(LucideIcons.RotateCcw, stringResource(R.string.home_list_recent), recents, tab == TabRecent && folder == null, Candy.Tomato) { onSelect(TabRecent, null) }
+        SidebarItem(LucideIcons.FolderOpen, stringResource(R.string.home_folders), onDevice, tab == TabFolders && folder == null, Candy.Mint) { onSelect(TabFolders, null) }
+        SidebarItem(LucideIcons.Star, stringResource(R.string.home_list_starred), starred, tab == TabStarred && folder == null, Candy.Tangerine) { onSelect(TabStarred, null) }
         Spacer(Modifier.height(24.dp))
         Text(stringResource(R.string.home_folders), style = ClearType.Eyebrow, color = c.inkSoft, modifier = Modifier.padding(start = 12.dp, bottom = 8.dp))
         LazyColumn(Modifier.weight(1f)) {
-            items(folders.keys.toList().sorted(), key = { it }) { location ->
+            items(folders, key = { it.first }) { (name, list) ->
                 SidebarItem(
-                    LucideIcons.FolderOpen, location.ifEmpty { stringResource(R.string.home_on_this_device) },
-                    folders[location]?.size ?: 0, section == 2 && folder == location, Candy.Mint,
-                ) { onSelect(2, location) }
+                    LucideIcons.FolderOpen, name, list.size, tab == TabFolders && folder == name, Candy.Mint,
+                ) { onSelect(TabFolders, name) }
             }
             item(key = "add") {
                 SidebarItem(LucideIcons.FolderPlus, stringResource(R.string.home_add_folder), null, false, Candy.Lemon) { onSelect(-1, null) }

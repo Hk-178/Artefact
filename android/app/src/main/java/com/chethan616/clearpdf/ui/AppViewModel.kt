@@ -2922,11 +2922,13 @@ class AppViewModel(app: Application, private val saved: SavedStateHandle) : Andr
         return com.chethan616.clearpdf.engine.LocalFiles.folders(app).map { it to com.chethan616.clearpdf.engine.LocalFiles.folderName(app, it) }
     }
 
-    /** A folder chosen in the picker: list its PDFs from now on. */
+    /** A folder chosen in the picker: list its PDFs from now on, and show it right away. */
     fun addLocalFolder(tree: Uri) {
         com.chethan616.clearpdf.engine.LocalFiles.addFolder(getApplication(), tree)
         hasFileAccess = com.chethan616.clearpdf.engine.LocalFiles.hasAccess(getApplication())
         scanLocal(force = true)
+        // home (and Files) switch to the folders they list, so the folder just chosen is never "gone"
+        filesShowLocal = true
     }
 
     /** Stop listing [tree]. */
